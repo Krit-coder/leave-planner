@@ -1,67 +1,69 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { tap } from 'rxjs/operators';
+import { Observable, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
+import { LoginResponse } from '../models/user.model';
 
-@Injectable({
-  providedIn: 'root'
-})
+@Injectable({ providedIn: 'root' })
 export class AuthService {
-
-  private API = environment.apiUrl + '/auth'; // ✅ ADD THIS
+  private loginUrl = `${environment.apiUrl}/auth/login`;
 
   constructor(private http: HttpClient) { }
 
-  login(email: string, password: string) {
-    return this.http.post<any>(`${this.API}/login`, {
-      email,
-      password
-    }).pipe(
+  login(email: string, password: string): Observable<LoginResponse> {
+    return this.http.post<LoginResponse>(this.loginUrl, { email, password }).pipe(
       tap(res => {
-        localStorage.setItem('token', res.token);
-        localStorage.setItem('user', JSON.stringify(res));
+        this.logout(); // also leaves guest mode
+        const { token, ...user } = res;
+        localStorage.setItem('token', token);
+        localStorage.setItem('user', JSON.stringify(user));
       })
     );
   }
 
+  loginAsGuest() {
+    this.logout();
+    localStorage.setItem('guest', 'true');
+  }
+
   logout() {
-    localStorage.clear();
+    ['token', 'user', 'guest'].forEach(key => localStorage.removeItem(key));
   }
 
   getToken(): string | null {
     return localStorage.getItem('token');
   }
 
-  getUser() {
-    return JSON.parse(localStorage.getItem('user') || '{}');
+  /** True only while the token has not expired. The server still checks it on every request. */
+  isLoggedIn(): boolean {
+    const token = this.getToken();
+    return !!token && this.expiresAt(token) > Date.now();
   }
 
-  isLoggedIn(): boolean {
-    return !!this.getToken();
+  isGuest(): boolean {
+    return !this.isLoggedIn() && localStorage.getItem('guest') === 'true';
   }
 
   isManager(): boolean {
-    return this.getUser().managerAccess === 1;
-  }
-  isGuest(): boolean {
-    return localStorage.getItem('guest') === 'true';
-  }
-  enterGuestMode() {
-    localStorage.setItem('guest', 'true');
+    return this.isLoggedIn() && this.getUser().managerAccess === 1;
   }
 
-  exitGuestMode() {
-    localStorage.clear();
+  /** Managers can edit everyone, others only themselves, guests nobody. */
+  canEdit(userId: number): boolean {
+    return this.isLoggedIn() && (this.isManager() || this.getUser().userId === userId);
   }
-  loginAsGuest() {
-    const guestUser = {
-      name: 'Guest',
-      role: 'VIEW_ONLY',
-      managerAccess: 0,
-      isGuest: true
-    };
 
-    localStorage.setItem('guest', 'true');
-    localStorage.setItem('user', JSON.stringify(guestUser));
+  getUser(): Partial<LoginResponse> {
+    return JSON.parse(localStorage.getItem('user') || '{}');
+  }
+
+  /** Reads the expiry time (ms) from the middle part of the JWT. 0 if it can't be read. */
+  private expiresAt(token: string): number {
+    try {
+      const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+      return (JSON.parse(atob(payload)).exp ?? 0) * 1000;
+    } catch {
+      return 0;
+    }
   }
 }

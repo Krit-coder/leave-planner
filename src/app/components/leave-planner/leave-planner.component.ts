@@ -1,9 +1,13 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { LeaveApiService } from '../../services/leave-api.service';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
-import { User } from '../../models/user.model';
+import { Observable, Subscription, forkJoin } from 'rxjs';
+import { LeaveApiService } from '../../services/leave-api.service';
 import { AuthService } from '../../services/auth.service';
+import { User } from '../../models/user.model';
+import { LEAVE_LABELS, LeaveType, nextLeaveType } from '../../models/leave.model';
+import { toIsoDate } from '../../utils/date';
 
 @Component({
   selector: 'app-leave-planner',
@@ -13,187 +17,154 @@ import { AuthService } from '../../services/auth.service';
   styleUrls: ['./leave-planner.component.scss']
 })
 export class LeavePlannerComponent implements OnInit {
-  // original users
-  users: User[] = [];
-
-  // filtered users (used in UI)
-  filteredUsers: User[] = [];
-
-  // filter values
-  selectedRole = 'ALL';
-  selectedLocation = 'ALL';
-  selectedModule = 'ALL';
-
-  // dropdown options
-  roles: string[] = [];
-  locations: string[] = [];
-  modules: string[] = [];
-  loading = true;
-  currentMonth!: number;
-  currentYear!: number;
-  daysInMonth: number[] = [];
-  showFilters = false;
-  leavesMap = new Map<string, string>();
-  months = [
+  readonly labels = LEAVE_LABELS;
+  readonly months = [
     'January', 'February', 'March', 'April',
     'May', 'June', 'July', 'August',
     'September', 'October', 'November', 'December'
   ];
-  years: number[] = [];
-  // 🎉 Fixed holidays (YYYY-MM-DD)
-  holidays: string[] = [
-    '2025-03-14', // Holi
-    '2025-03-31', // Id
-    '2025-05-01', // May Day
-    '2025-08-15', // Independence Day
-    '2025-08-27', // Ganesh Chaturthi
-    '2025-10-02', // Gandhi Jayanti
-    '2025-10-21', // Diwali (example)
-    '2025-12-25',  // Christmas
-    '2026-01-26', // Republic Day
-    '2026-03-03', // Holi
-    '2026-05-28', // Id
-    '2026-05-01', // May Day
-    '2026-09-14', // Ganesh Chaturthi
-    '2026-10-02', // Gandhi Jayanti
-    '2026-10-20', // Dushhera
-    '2026-12-25',  // Christmas
-  ];
 
-  constructor(private api: LeaveApiService,
+  users: User[] = [];
+  filteredUsers: User[] = [];
+
+  selectedRole = 'ALL';
+  selectedLocation = 'ALL';
+  selectedModule = 'ALL';
+  roles: string[] = [];
+  locations: string[] = [];
+  modules: string[] = [];
+  showFilters = false;
+
+  currentMonth = new Date().getMonth(); // 0-based
+  currentYear = new Date().getFullYear();
+  years: number[] = [];
+  daysInMonth: number[] = [];
+
+  loading = true;
+  error = '';
+
+  private leaves = new Map<string, LeaveType>();   // "userId_YYYY-MM-DD" → type
+  private holidays = new Map<string, string>();    // "YYYY-MM-DD" → name
+  private saving = new Set<string>();              // cells waiting for the server
+  private editableIds = new Set<number>();
+  private monthRequest?: Subscription;
+
+  constructor(
+    private api: LeaveApiService,
     private authService: AuthService
   ) { }
 
   ngOnInit() {
-    const today = new Date();
-
-    // ✅ Set current month & year by default
-    this.currentMonth = today.getMonth(); // 0-based
-    this.currentYear = today.getFullYear();
-
-    // Build year dropdown
-    this.years = [];
-    for (let i = this.currentYear - 2; i <= this.currentYear + 2; i++) {
-      this.years.push(i);
+    for (let year = this.currentYear - 2; year <= this.currentYear + 2; year++) {
+      this.years.push(year);
     }
 
-    // Load calendar & data
-    this.generateCalendar();
-    this.loadUsers();
-    this.loadLeaves();
-  }
-
-  /* ---------- USERS ---------- */
-  loadUsers() {
-    this.loading = true;
-    this.api.getUsers().subscribe((users: any[]) => {
-      this.users = users;
-      this.filteredUsers = users;
-      this.buildFilters(users);
-      this.loadLeaves();
+    this.api.getUsers().subscribe({
+      next: users => {
+        this.users = users;
+        this.editableIds = new Set(users.map(u => u.id).filter(id => this.authService.canEdit(id)));
+        this.roles = this.filterOptions(users.map(u => u.role));
+        this.locations = this.filterOptions(users.map(u => u.location));
+        this.modules = this.filterOptions(users.map(u => u.module));
+        this.applyFilters();
+      },
+      error: () => this.error = 'Could not load the team. Please try again.'
     });
+    this.loadMonth();
   }
 
+  /* ---------- MONTH ---------- */
+  changeMonth(step: number) {
+    const target = new Date(this.currentYear, this.currentMonth + step, 1);
+    this.currentMonth = target.getMonth();
+    this.currentYear = target.getFullYear();
 
-  /* ---------- CALENDAR ---------- */
-  generateCalendar() {
+    if (!this.years.includes(this.currentYear)) {
+      this.years = [...this.years, this.currentYear].sort((a, b) => a - b);
+    }
+    this.loadMonth();
+  }
+
+  onMonthYearChange() {
+    this.loadMonth();
+  }
+
+  private loadMonth() {
     const totalDays = new Date(this.currentYear, this.currentMonth + 1, 0).getDate();
     this.daysInMonth = Array.from({ length: totalDays }, (_, i) => i + 1);
-  }
 
-  changeMonth(step: number) {
-    this.currentMonth += step;
-
-    if (this.currentMonth > 11) {
-      this.currentMonth = 0;
-      this.currentYear++;
-    }
-
-    if (this.currentMonth < 0) {
-      this.currentMonth = 11;
-      this.currentYear--;
-    }
-
-    this.generateCalendar();
-    this.loadLeaves();
-  }
-  buildFilters(users: any[]) {
-    this.roles = ['ALL', ...Array.from(new Set(users.map(u => u.role)))];
-    this.locations = ['ALL', ...Array.from(new Set(users.map(u => u.location)))];
-    this.modules = ['ALL', ...Array.from(new Set(users.map(u => u.module)))];
-  }
-
-
-  getDate(day: number): string {
-    const m = this.currentMonth + 1;
-    return `${this.currentYear}-${m.toString().padStart(2, '0')}-${day
-      .toString()
-      .padStart(2, '0')}`;
-  }
-
-  /* ---------- LEAVE TOGGLE ---------- */
-  toggleLeave(userId: number, day: number) {
-    const date = this.getDate(day);
-    const key = `${userId}_${date}`;
-    const current = this.leavesMap.get(key);
-
-    let nextType: string | null;
-
-    switch (current) {
-      case undefined:
-        nextType = 'P';
-        break;
-      case 'P':
-        nextType = 'U';
-        break;
-      case 'U':
-        nextType = '1HF';
-        break;
-      case '1HF':
-        nextType = '2HF';
-        break;
-      default:
-        nextType = null;
-    }
-
-    this.api.saveLeave({
-      userId,
-      date,
-      type: nextType
-    }).subscribe({
-      next: () => this.loadLeaves(),
-      error: err => console.error(err)
-    });
-  }
-
-
-  loadLeaves() {
     const start = this.getDate(1);
-    const end = this.getDate(this.daysInMonth.length);
+    const end = this.getDate(totalDays);
 
-    this.api.getLeaves(start, end).subscribe(res => {
-      this.leavesMap.clear();
-      res.forEach(l => {
-        const date = l.leaveDate || l.date; // ✅ SAFETY
-        const key = `${l.userId}_${date}`;
-        this.leavesMap.set(key, l.type);
-      });
-      this.loading = false;
+    this.monthRequest?.unsubscribe(); // ignore a slower answer for the previous month
+    this.leaves.clear();
+    this.loading = true;
+    this.error = '';
+
+    this.monthRequest = forkJoin({
+      leaves: this.api.getLeaves(start, end),
+      holidays: this.api.getHolidays(start, end)
+    }).subscribe({
+      next: ({ leaves, holidays }) => {
+        this.leaves = new Map(leaves.map(l => [this.key(l.userId, l.leaveDate), l.type]));
+        this.holidays = new Map(holidays.map(h => [h.date, h.name]));
+        this.loading = false;
+      },
+      error: () => {
+        this.error = 'Could not load this month. Please try again.';
+        this.loading = false;
+      }
     });
   }
-  getDayName(day: number): string {
-    return new Date(this.currentYear, this.currentMonth, day)
-      .toLocaleDateString('en-US', { weekday: 'short' });
+
+  /* ---------- EDIT ---------- */
+  onCellClick(userId: number, day: number) {
+    if (this.isDisabledDay(day) || this.authService.isGuest()) {
+      return;
+    }
+    if (!this.canEdit(userId)) {
+      this.error = 'You can only edit your own calendar.';
+      return;
+    }
+
+    const date = this.getDate(day);
+    const key = this.key(userId, date);
+    if (this.saving.has(key)) {
+      return; // the last click on this cell is still being saved
+    }
+
+    const next = nextLeaveType(this.leaves.get(key));
+    const request: Observable<unknown> = next
+      ? this.api.setLeave(userId, date, next)
+      : this.api.removeLeave(userId, date);
+
+    this.error = '';
+    this.saving.add(key);
+    request.subscribe({
+      next: () => {
+        this.saving.delete(key);
+        if (next) {
+          this.leaves.set(key, next);
+        } else {
+          this.leaves.delete(key);
+        }
+      },
+      error: (err: HttpErrorResponse) => {
+        this.saving.delete(key);
+        this.error = err.error?.detail ?? 'Could not save the change. Please try again.';
+      }
+    });
   }
-  onMonthYearChange() {
-    this.generateCalendar();
-    this.loadLeaves();
+
+  canEdit(userId: number): boolean {
+    return this.editableIds.has(userId);
   }
-  isWeekend(day: number): boolean {
-    const date = new Date(this.currentYear, this.currentMonth, day);
-    const dayOfWeek = date.getDay(); // 0 = Sunday, 6 = Saturday
-    return dayOfWeek === 0 || dayOfWeek === 6;
+
+  getLeave(userId: number, day: number): LeaveType | undefined {
+    return this.leaves.get(this.key(userId, this.getDate(day)));
   }
+
+  /* ---------- FILTERS ---------- */
   applyFilters() {
     this.filteredUsers = this.users.filter(u =>
       (this.selectedRole === 'ALL' || u.role === this.selectedRole) &&
@@ -201,14 +172,39 @@ export class LeavePlannerComponent implements OnInit {
       (this.selectedModule === 'ALL' || u.module === this.selectedModule)
     );
   }
-  isHoliday(day: number): boolean {
-    const dateStr = this.getDate(day); // already YYYY-MM-DD
-    return this.holidays.includes(dateStr);
+
+  private filterOptions(values: string[]): string[] {
+    return ['ALL', ...new Set(values.filter(Boolean))];
   }
+
+  /* ---------- DAYS ---------- */
+  getDate(day: number): string {
+    return toIsoDate(new Date(this.currentYear, this.currentMonth, day));
+  }
+
+  getDayName(day: number): string {
+    return new Date(this.currentYear, this.currentMonth, day)
+      .toLocaleDateString('en-US', { weekday: 'short' });
+  }
+
+  isWeekend(day: number): boolean {
+    const dayOfWeek = new Date(this.currentYear, this.currentMonth, day).getDay();
+    return dayOfWeek === 0 || dayOfWeek === 6;
+  }
+
+  isHoliday(day: number): boolean {
+    return this.holidays.has(this.getDate(day));
+  }
+
+  getHolidayName(day: number): string {
+    return this.holidays.get(this.getDate(day)) ?? '';
+  }
+
   isDisabledDay(day: number): boolean {
     return this.isWeekend(day) || this.isHoliday(day);
   }
-  isReadOnly(): boolean {
-    return this.authService.isGuest();
+
+  private key(userId: number, date: string): string {
+    return `${userId}_${date}`;
   }
 }

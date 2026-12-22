@@ -38,9 +38,8 @@
 
     <span
       class="nav-item login"
-      *ngIf="isGuest() && !isLoggedIn()"
-      routerLink="/login"
-      (click)="exitGuestMode()"
+      *ngIf="isGuest()"
+      (click)="logout()"
     >
       Login
     </span>

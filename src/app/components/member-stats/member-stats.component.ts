@@ -1,80 +1,74 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { Subscription, forkJoin } from 'rxjs';
 import { LeaveApiService } from '../../services/leave-api.service';
+import { Leave } from '../../models/leave.model';
+import { User } from '../../models/user.model';
+
+interface StatsRow {
+  name: string;
+  role: string;
+  planned: number;
+  unplanned: number;
+  halfDays: number;
+  total: number; // in days: a half day counts as 0.5
+}
 
 @Component({
   selector: 'app-member-stats',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, FormsModule],
   templateUrl: './member-stats.component.html',
   styleUrls: ['./member-stats.component.scss']
 })
 export class MemberStatsComponent implements OnInit {
+  year = new Date().getFullYear();
+  years = [this.year - 2, this.year - 1, this.year, this.year + 1];
 
-  users: any[] = [];
-  leaves: any[] = [];
+  rows: StatsRow[] = [];
   loading = true;
+  error = '';
+
+  private request?: Subscription;
 
   constructor(private api: LeaveApiService) { }
 
   ngOnInit() {
-    this.loadData();
+    this.load();
   }
 
-  loadData() {
-    this.api.getUsers().subscribe(users => {
-      this.users = users;
-      this.loadLeaves();
+  load() {
+    this.request?.unsubscribe(); // ignore a slower answer for the year picked before
+    this.loading = true;
+    this.error = '';
+
+    this.request = forkJoin({
+      users: this.api.getUsers(),
+      leaves: this.api.getLeaves(`${this.year}-01-01`, `${this.year}-12-31`)
+    }).subscribe({
+      next: ({ users, leaves }) => {
+        this.rows = users.map(u => this.toRow(u, leaves.filter(l => l.userId === u.id)));
+        this.loading = false;
+      },
+      error: () => {
+        this.error = 'Could not load the statistics. Please try again.';
+        this.loading = false;
+      }
     });
   }
 
-  loadLeaves() {
-    // Load wide range so totals are correct
-    this.api.getLeaves('2024-01-01', '2026-12-31').subscribe(leaves => {
-      this.leaves = leaves;
-      this.loading = false;
-    });
-  }
-
-  // ✅ FINAL LOGIC
-  getTotalLeaves(userId: number): number {
-    return this.leaves
-      .filter(l => +l.userId === +userId)
-      .reduce((total, l) => {
-        switch (l.type) {
-          case '1HF':
-          case '2HF':
-            return total + 0.5;
-          case 'P':
-          case 'U':
-            return total + 1;
-          default:
-            return total;
-        }
-      }, 0);
-  }
-
-
-
-
-  // (Optional but useful)
-  getPlannedLeaves(userId: number): number {
-    return this.leaves.filter(
-      l => +l.userId === +userId && l.type === 'P'
-    ).length;
-  }
-
-  getUnplannedLeaves(userId: number): number {
-    return this.leaves.filter(
-      l => +l.userId === +userId && l.type === 'U'
-    ).length;
-  }
-
-  getHalfDayLeaves(userId: number): number {
-    return this.leaves.filter(
-      l =>
-        +l.userId === +userId &&
-        (l.type === '1HF' || l.type === '2HF')
-    ).length * 1;
+  private toRow(user: User, leaves: Leave[]): StatsRow {
+    const planned = leaves.filter(l => l.type === 'P').length;
+    const unplanned = leaves.filter(l => l.type === 'U').length;
+    const halfDays = leaves.length - planned - unplanned;
+    return {
+      name: user.name,
+      role: user.role,
+      planned,
+      unplanned,
+      halfDays,
+      total: planned + unplanned + halfDays * 0.5
+    };
   }
 }

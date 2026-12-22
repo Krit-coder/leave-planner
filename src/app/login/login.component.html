@@ -2,6 +2,7 @@
   <div class="login-card">
     <h2 class="title">Welcome Back</h2>
     <p class="subtitle">Sign in to your Leave Planner</p>
+    <p class="notice" *ngIf="sessionExpired">Your session expired. Please log in again.</p>
 
     <form (ngSubmit)="login()" #loginForm="ngForm">
       <div class="form-group">
@@ -26,10 +27,10 @@
         />
       </div>
 
-      <button type="submit" class="login-btn" [disabled]="loginForm.invalid">
+      <button type="submit" class="login-btn" [disabled]="loginForm.invalid || submitting">
         Login
       </button>
-      <button class="guest-btn" (click)="viewAsGuest()">View as Guest</button>
+      <button type="button" class="guest-btn" (click)="viewAsGuest()">View as Guest</button>
       <p class="hint">Guest users can only view calendar & dashboard</p>
       <p class="error" *ngIf="error">
         {{ error }}

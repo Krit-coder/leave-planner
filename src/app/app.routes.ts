@@ -3,14 +3,14 @@ import { DashboardComponent } from './components/dashboard/dashboard.component';
 import { LeavePlannerComponent } from './components/leave-planner/leave-planner.component';
 import { MemberStatsComponent } from './components/member-stats/member-stats.component';
 import { LoginComponent } from './login/login.component';
-import { AuthGuard } from './auth/auth.guard';
+import { authGuard } from './auth/auth.guard';
 
 export const routes: Routes = [
     { path: 'login', component: LoginComponent },
 
     {
         path: '',
-        canActivate: [AuthGuard],
+        canActivate: [authGuard],
         children: [
             { path: 'dashboard', component: DashboardComponent },
             { path: 'leave-planner', component: LeavePlannerComponent },

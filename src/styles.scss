@@ -1,5 +1,19 @@
-// html, body {
-//   width: 100%;
-//   max-width: 100%;
-//   overflow-x: hidden;   // ⬅️ CRITICAL
-// }
+.error-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 12px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #fee2e2;
+  color: #991b1b;
+  font-size: 14px;
+
+  button {
+    border: 0;
+    background: none;
+    color: inherit;
+    font-size: 18px;
+    cursor: pointer;
+  }
+}

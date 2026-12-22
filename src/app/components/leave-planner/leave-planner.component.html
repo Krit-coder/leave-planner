@@ -10,9 +10,9 @@
       <select
         class="month-select ui-select"
         [(ngModel)]="currentMonth"
-        (change)="onMonthYearChange()"
+        (ngModelChange)="onMonthYearChange()"
       >
-        <option *ngFor="let m of months; let i = index" [value]="i">
+        <option *ngFor="let m of months; let i = index" [ngValue]="i">
           {{ m }}
         </option>
       </select>
@@ -20,9 +20,9 @@
       <select
         class="year-select ui-select"
         [(ngModel)]="currentYear"
-        (change)="onMonthYearChange()"
+        (ngModelChange)="onMonthYearChange()"
       >
-        <option *ngFor="let y of years" [value]="y">
+        <option *ngFor="let y of years" [ngValue]="y">
           {{ y }}
         </option>
       </select>
@@ -44,7 +44,7 @@
           <select
             class="ui-select"
             [(ngModel)]="selectedRole"
-            (change)="applyFilters()"
+            (ngModelChange)="applyFilters()"
           >
             <option *ngFor="let r of roles" [value]="r">{{ r }}</option>
           </select>
@@ -55,7 +55,7 @@
           <select
             class="ui-select"
             [(ngModel)]="selectedLocation"
-            (change)="applyFilters()"
+            (ngModelChange)="applyFilters()"
           >
             <option *ngFor="let l of locations" [value]="l">{{ l }}</option>
           </select>
@@ -66,7 +66,7 @@
           <select
             class="ui-select"
             [(ngModel)]="selectedModule"
-            (change)="applyFilters()"
+            (ngModelChange)="applyFilters()"
           >
             <option *ngFor="let m of modules" [value]="m">{{ m }}</option>
           </select>
@@ -74,6 +74,10 @@
       </div>
     </div>
   </div>
+  <p class="error-banner" *ngIf="error" role="alert">
+    {{ error }}
+    <button type="button" (click)="error = ''" aria-label="Close">×</button>
+  </p>
   <div class="loading-overlay" *ngIf="loading">Loading data…</div>
   <!-- CALENDAR -->
   <div class="calendar-scroll">
@@ -87,6 +91,7 @@
             *ngFor="let d of daysInMonth"
             [class.weekend]="isWeekend(d)"
             [class.holiday]="isHoliday(d)"
+            [title]="getHolidayName(d)"
           >
             <div class="date-header">
               <div class="day">{{ getDayName(d) }}</div>
@@ -110,42 +115,21 @@
             [class.weekend]="isWeekend(d)"
             [class.holiday]="isHoliday(d)"
             [class.disabled]="isDisabledDay(d)"
-            [class.readonly]="isReadOnly()"
-            (click)="
-              !isDisabledDay(d) && !isReadOnly() && toggleLeave(+u.id, d)
-            "
+            [class.readonly]="!canEdit(u.id)"
+            (click)="onCellClick(u.id, d)"
           >
-            <!-- Planned -->
-            <div
-              class="leave-chip planned"
-              *ngIf="leavesMap.get(u.id + '_' + getDate(d)) === 'P'"
-            >
-              Planned
-            </div>
-
-            <!-- Unplanned -->
-            <div
-              class="leave-chip unplanned"
-              *ngIf="leavesMap.get(u.id + '_' + getDate(d)) === 'U'"
-            >
-              Unplanned
-            </div>
-
-            <!-- First Half -->
-            <div
-              class="leave-chip half first-half"
-              *ngIf="leavesMap.get(u.id + '_' + getDate(d)) === '1HF'"
-            >
-              First Half
-            </div>
-
-            <!-- Second Half -->
-            <div
-              class="leave-chip half second-half"
-              *ngIf="leavesMap.get(u.id + '_' + getDate(d)) === '2HF'"
-            >
-              Second Half
-            </div>
+            <ng-container *ngIf="getLeave(u.id, d) as type">
+              <div
+                class="leave-chip"
+                [class.planned]="type === 'P'"
+                [class.unplanned]="type === 'U'"
+                [class.half]="type === '1HF' || type === '2HF'"
+                [class.first-half]="type === '1HF'"
+                [class.second-half]="type === '2HF'"
+              >
+                {{ labels[type] }}
+              </div>
+            </ng-container>
           </td>
         </tr>
       </tbody>

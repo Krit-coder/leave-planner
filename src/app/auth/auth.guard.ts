@@ -1,20 +1,17 @@
-import { Injectable } from '@angular/core';
-import { CanActivate, Router } from '@angular/router';
+import { inject } from '@angular/core';
+import { CanActivateFn, Router } from '@angular/router';
 import { AuthService } from '../services/auth.service';
 
-@Injectable({ providedIn: 'root' })
-export class AuthGuard implements CanActivate {
+/** Lets logged-in users and guests in. Everyone else goes to the login page. */
+export const authGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
 
-    constructor(
-        private auth: AuthService,
-        private router: Router
-    ) { }
-
-    canActivate(): boolean {
-        if (this.auth.isLoggedIn() || this.auth.isGuest()) {
-            return true;
-        }
-        this.router.navigate(['/login']);
-        return false;
-    }
-}
+  if (auth.isLoggedIn() || auth.isGuest()) {
+    return true;
+  }
+  // A leftover token means the session ran out, so the login page can say so
+  const queryParams = auth.getToken() ? { expired: true } : {};
+  auth.logout();
+  return router.createUrlTree(['/login'], { queryParams });
+};

@@ -1,6 +1,9 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { forkJoin } from 'rxjs';
 import { LeaveApiService } from '../../services/leave-api.service';
+import { LEAVE_LABELS, Leave } from '../../models/leave.model';
+import { addDays, toIsoDate } from '../../utils/date';
 
 @Component({
   selector: 'app-dashboard',
@@ -10,72 +13,46 @@ import { LeaveApiService } from '../../services/leave-api.service';
   styleUrls: ['./dashboard.component.scss']
 })
 export class DashboardComponent implements OnInit {
+  readonly labels = LEAVE_LABELS;
 
-  users: any[] = [];
-  leaves: any[] = [];
+  loading = true;
+  error = '';
 
-  todayLeaves: any[] = [];
-  nextWeekLeaves: any[] = [];
-  nextMonthLeaves: any[] = [];
+  todayLeaves: Leave[] = [];
+  nextWeekLeaves: Leave[] = [];
+  nextMonthLeaves: Leave[] = [];
+
+  private userNames = new Map<number, string>();
 
   constructor(private api: LeaveApiService) { }
 
   ngOnInit() {
-    this.loadData();
-  }
+    const now = new Date();
+    const today = toIsoDate(now);
+    const in7Days = toIsoDate(addDays(now, 7));
+    const in30Days = toIsoDate(addDays(now, 30));
 
-  loadData() {
-    this.api.getUsers().subscribe(users => {
-      this.users = users;
-      this.loadLeaves();
+    forkJoin({
+      users: this.api.getUsers(),
+      leaves: this.api.getLeaves(today, in30Days)
+    }).subscribe({
+      next: ({ users, leaves }) => {
+        users.forEach(u => this.userNames.set(u.id, u.name));
+
+        // YYYY-MM-DD strings sort like dates, so plain comparison is safe
+        this.todayLeaves = leaves.filter(l => l.leaveDate === today);
+        this.nextMonthLeaves = leaves.filter(l => l.leaveDate > today);
+        this.nextWeekLeaves = this.nextMonthLeaves.filter(l => l.leaveDate <= in7Days);
+        this.loading = false;
+      },
+      error: () => {
+        this.error = 'Could not load leaves. Please try again.';
+        this.loading = false;
+      }
     });
-  }
-
-  loadLeaves() {
-    const today = new Date();
-    const start = this.formatDate(today);
-
-    const nextMonth = new Date();
-    nextMonth.setDate(today.getDate() + 30);
-    const end = this.formatDate(nextMonth);
-
-    this.api.getLeaves(start, end).subscribe(leaves => {
-      this.leaves = leaves;
-      this.processLeaves();
-    });
-  }
-
-  processLeaves() {
-    const todayStr = this.formatDate(new Date());
-
-    this.todayLeaves = this.leaves.filter(l => l.leaveDate === todayStr);
-
-    this.nextWeekLeaves = this.leaves.filter(l =>
-      this.isWithinDays(l.leaveDate, 7)
-    );
-
-    this.nextMonthLeaves = this.leaves.filter(l =>
-      this.isWithinDays(l.leaveDate, 30)
-    );
-  }
-
-  isWithinDays(dateStr: string, days: number): boolean {
-    const d = new Date(dateStr);
-    const today = new Date();
-    const diff =
-      (d.getTime() - today.getTime()) / (1000 * 60 * 60 * 24);
-    return diff > 0 && diff <= days;
-  }
-
-  formatDate(d: Date): string {
-    return d.toISOString().split('T')[0];
   }
 
   getUserName(userId: number): string {
-    return this.users.find(u => +u.id === +userId)?.name || 'Unknown';
-  }
-
-  getTotalLeaves(userId: number): number {
-    return this.leaves.filter(l => +l.userId === +userId).length;
+    return this.userNames.get(userId) ?? 'Unknown';
   }
 }
