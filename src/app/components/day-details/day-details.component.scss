@@ -1,151 +1,23 @@
 dialog {
   margin: 0 0 0 auto;
-  width: min(420px, 100vw);
+  width: min(380px, 100vw);
   max-width: none;
   height: 100dvh;
   max-height: none;
   padding: 0;
   border: 0;
-  color: #111827;
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
-  font-size: 14px;
-  box-shadow: -10px 0 30px rgba(15, 23, 42, 0.2);
+  background: var(--page);
+  color: inherit;
 
   &::backdrop {
-    background: rgba(15, 23, 42, 0.4);
+    background: var(--shade);
   }
 }
 
 .panel {
-  box-sizing: border-box;
-  min-height: 100%;
   padding: 20px 24px 32px;
 }
 
-header {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-h2 {
-  margin: 4px 0 0;
-  font-size: 18px;
-}
-
-h3 {
-  margin: 24px 0 6px;
-  font-size: 14px;
-}
-
-.filter-text,
-.empty,
-small {
-  color: #6b7280;
-}
-
-.filter-text {
-  margin: 4px 0 0;
-  font-size: 13px;
-}
-
-.empty {
-  margin: 6px 0;
-}
-
-.close-btn {
-  width: 36px;
-  height: 36px;
-  flex: none;
-  border: 0;
-  border-radius: 8px;
-  background: #f1f5f9;
-  font-size: 20px;
-  cursor: pointer;
-}
-
-.headline {
-  margin: 16px 0 0;
-  font-size: 16px;
-
-  strong {
-    font-size: 24px;
-  }
-}
-
-.count {
-  margin-left: 4px;
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: #f1f5f9;
-  font-size: 12px;
-}
-
-ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-li {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 0;
-  border-bottom: 1px solid #f1f5f9;
-}
-
-small {
-  display: block;
-  margin-top: 2px;
-  font-size: 12px;
-}
-
-.tag {
-  flex: none;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: #d1fae5;
-  color: #065f46;
-  font-size: 12px;
-  font-weight: 600;
-
-  &.unplanned {
-    background: #fde68a;
-    color: #92400e;
-  }
-
-  &.half {
-    background: #e0e7ff;
-    color: #1e3a8a;
-  }
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-th,
-td {
-  padding: 8px 6px;
-  border-bottom: 1px solid #f1f5f9;
-  text-align: right;
-
-  &:first-child {
-    padding-left: 0;
-    text-align: left;
-  }
-}
-
-th {
-  color: #6b7280;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.nobody td {
-  color: #b91c1c;
-  font-weight: 600;
+.btn {
+  float: right;
 }

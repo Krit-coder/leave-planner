@@ -1,171 +1,144 @@
-<div class="planner-container">
-  <!-- HEADER -->
-
-  <!-- TOP BAR -->
-  <div class="planner-top-bar">
-    <!-- LEFT: Month & Year -->
-    <div class="month-controls">
-      <button class="nav-btn" (click)="changeMonth(-1)">‹</button>
-
-      <select
-        class="month-select ui-select"
-        [(ngModel)]="currentMonth"
-        (ngModelChange)="onMonthYearChange()"
-      >
-        <option *ngFor="let m of months; let i = index" [ngValue]="i">
-          {{ m }}
-        </option>
-      </select>
-
-      <select
-        class="year-select ui-select"
-        [(ngModel)]="currentYear"
-        (ngModelChange)="onMonthYearChange()"
-      >
-        <option *ngFor="let y of years" [ngValue]="y">
-          {{ y }}
-        </option>
-      </select>
-
-      <button class="nav-btn" (click)="changeMonth(1)">›</button>
-    </div>
-
-    <!-- RIGHT: Filters -->
-    <div class="filters-section">
-      <!-- Mobile-only toggle -->
-      <div class="filter-toggle" (click)="showFilters = !showFilters">
-        Filters ▾
+<div class="layout" [class.with-panel]="panelOpen()">
+  <main>
+    <div class="top">
+      <h1>{{ months[month()] }} {{ year() }}</h1>
+      <div class="month">
+        <button type="button" class="btn" (click)="changeMonth(-1)" aria-label="Previous month">‹</button>
+        <button type="button" class="btn" (click)="goToToday()">Today</button>
+        <button type="button" class="btn" (click)="changeMonth(1)" aria-label="Next month">›</button>
       </div>
-
-      <!-- Filters (ALWAYS visible on PC) -->
-      <div class="filters-bar" [class.mobile-hidden]="!showFilters">
-        <div class="filter-group">
-          <label>Role</label>
-          <select
-            class="ui-select"
-            [(ngModel)]="selectedRole"
-            (ngModelChange)="applyFilters()"
-          >
-            <option *ngFor="let r of roles" [value]="r">{{ r }}</option>
-          </select>
-        </div>
-
-        <div class="filter-group">
-          <label>Location</label>
-          <select
-            class="ui-select"
-            [(ngModel)]="selectedLocation"
-            (ngModelChange)="applyFilters()"
-          >
-            <option *ngFor="let l of locations" [value]="l">{{ l }}</option>
-          </select>
-        </div>
-
-        <div class="filter-group">
-          <label>Sub-team</label>
-          <select
-            class="ui-select"
-            [(ngModel)]="selectedModule"
-            (ngModelChange)="applyFilters()"
-          >
-            <option *ngFor="let m of modules" [value]="m">{{ m }}</option>
-          </select>
-        </div>
+      <div class="jump">
+        <select class="field month-select" aria-label="Month" [(ngModel)]="month" (ngModelChange)="loadMonth()">
+          @for (m of months; track m) {
+            <option [ngValue]="$index">{{ m }}</option>
+          }
+        </select>
+        <select class="field year-select" aria-label="Year" [(ngModel)]="year" (ngModelChange)="loadMonth()">
+          @for (y of years(); track y) {
+            <option [ngValue]="y">{{ y }}</option>
+          }
+        </select>
+        <button type="button" class="btn panel-toggle" [attr.aria-expanded]="panelOpen()"
+          (click)="panelOpen.set(!panelOpen())">
+          {{ panelOpen() ? 'Hide day panel' : 'Show day panel' }}
+        </button>
       </div>
     </div>
-  </div>
-  <p class="error-banner" *ngIf="error" role="alert">
-    {{ error }}
-    <button type="button" (click)="error = ''" aria-label="Close">×</button>
-  </p>
-  <div class="loading-overlay" *ngIf="loading">Loading data…</div>
-  <!-- CALENDAR -->
-  <div class="calendar-scroll">
-    <table class="planner-table">
-      <thead>
-        <tr>
-          <th class="name-col">Name</th>
 
-          <!-- Improved date header -->
-          <th
-            *ngFor="let d of daysInMonth"
-            [class.weekend]="isWeekend(d)"
-            [class.holiday]="isHoliday(d)"
-            [title]="getHolidayName(d)"
-          >
-            <div class="date-header">
-              <div class="day">{{ getDayName(d) }}</div>
-              <div class="date">{{ d }}</div>
-            </div>
-          </th>
-        </tr>
+    <details class="small-filters">
+      <summary>Filters{{ filter.text() ? ': ' + filter.text() : '' }}</summary>
+      <app-team-filters />
+    </details>
 
-        <!-- How many people are away each day, for the people shown below -->
-        <tr class="count-row">
-          <th class="name-col">On leave</th>
-          <th
-            *ngFor="let d of daysInMonth"
-            [class.weekend]="isWeekend(d)"
-            [class.holiday]="isHoliday(d)"
-          >
-            <button
-              *ngIf="summaries.get(d) as s"
-              type="button"
-              class="count-btn"
-              [ngClass]="s.level"
-              [attr.aria-label]="countLabel(d, s)"
-              [title]="countLabel(d, s)"
-              (click)="selectedDay = d"
-            >
-              <span *ngIf="s.off.length || !s.halfDay.length">{{ s.off.length }} off</span>
-              <span *ngIf="s.halfDay.length">{{ s.halfDay.length }} half</span>
-            </button>
-          </th>
-        </tr>
-      </thead>
+    @if (error()) {
+      <p class="error-banner" role="alert">
+        {{ error() }}
+        <button type="button" (click)="error.set('')" aria-label="Close">×</button>
+      </p>
+    }
 
-      <tbody>
-        <tr *ngFor="let u of filteredUsers">
-          <!-- Sticky name column -->
-          <td class="name-col">
-            {{ u.name }}
-          </td>
-
-          <!-- Calendar cells -->
-          <td
-            *ngFor="let d of daysInMonth"
-            class="day-cell"
-            [class.weekend]="isWeekend(d)"
-            [class.holiday]="isHoliday(d)"
-            [class.disabled]="isDisabledDay(d)"
-            [class.readonly]="!canEdit(u.id)"
-            (click)="onCellClick(u.id, d)"
-          >
-            <ng-container *ngIf="getLeave(u.id, d) as type">
-              <div
-                class="leave-chip"
-                [class.planned]="type === 'P'"
-                [class.unplanned]="type === 'U'"
-                [class.half]="type === '1HF' || type === '2HF'"
-                [class.first-half]="type === '1HF'"
-                [class.second-half]="type === '2HF'"
+    <div class="scroller" #scroller [class.busy]="loading()">
+      <table>
+        <thead>
+          <tr>
+            <th class="name">{{ loading() ? 'Loading…' : '' }}</th>
+            @for (d of days(); track d.date) {
+              <th
+                [class.closed]="d.closed"
+                [class.today]="d.today"
+                [class.selected]="panelOpen() && d.date === selectedDate()"
+                [title]="d.holiday"
               >
-                {{ labels[type] }}
-              </div>
-            </ng-container>
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
+                @if (d.closed) {
+                  <span class="weekday">{{ d.name[0] }}</span>
+                  <span class="number">{{ d.number }}</span>
+                } @else {
+                  <button type="button" (click)="selectDay(d.date)" [attr.aria-label]="d.name + ' ' + d.number + ', show details'">
+                    <span class="weekday">{{ d.name }}</span>
+                    <span class="number">{{ d.number }}</span>
+                  </button>
+                }
+              </th>
+            }
+          </tr>
+        </thead>
 
-  <ng-container *ngIf="selectedDay as d">
-    <app-day-details
-      *ngIf="summaries.get(d) as s"
-      [date]="getDate(d)"
-      [summary]="s"
-      [filterText]="filterText"
-      (closed)="selectedDay = null"
-    ></app-day-details>
-  </ng-container>
+        <tbody>
+          @for (row of rows(); track row.user.id) {
+            <tr [class.editable]="row.editable">
+              <th class="name" scope="row">{{ row.user.name }}</th>
+              @for (c of row.cells; track c.day.date) {
+                <td
+                  [class.closed]="c.day.closed"
+                  [class.selected]="panelOpen() && c.day.date === selectedDate()"
+                  [title]="c.type ? labels[c.type] : c.day.holiday"
+                  (click)="onCellClick(row.user.id, c.day)"
+                >
+                  @if (c.type) {
+                    <span class="strip t{{ c.type }}" [class.start]="c.startsStrip" [class.end]="c.endsStrip">
+                      <span [class.visually-hidden]="!c.startsStrip">{{ c.text }}</span>
+                    </span>
+                  } @else if (c.bridge) {
+                    <span class="strip bridge t{{ c.bridge }}"></span>
+                  }
+                </td>
+              }
+            </tr>
+          } @empty {
+            @if (!loading()) {
+              <tr><td class="nobody-shown" [attr.colspan]="days().length + 1">No one matches these filters.</td></tr>
+            }
+          }
+        </tbody>
+
+        <!-- How many people are away each day, for the people shown above -->
+        <tfoot>
+          <tr class="counts">
+            <th class="name" scope="row">People away</th>
+            @for (d of days(); track d.date) {
+              <td [class.closed]="d.closed" [class.selected]="panelOpen() && d.date === selectedDate()">
+                @if (summaries().get(d.date); as s) {
+                  <button
+                    type="button"
+                    class="{{ s.level }}"
+                    [attr.aria-label]="d.name + ' ' + d.number + ': ' + describe(s) + '. Show details'"
+                    [title]="describe(s)"
+                    (click)="selectDay(d.date)"
+                  >
+                    <span class="count">{{ awayCount(s) }}</span>
+                    <span class="bar" [style.height.px]="(awayCount(s) / filter.shown().length) * 44"></span>
+                  </button>
+                }
+              </td>
+            }
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+
+    <ul class="legend">
+      <li><span class="swatch tP"></span>Planned (P)</li>
+      <li><span class="swatch tU"></span>Unplanned (U)</li>
+      <li><span class="swatch t1HF"></span>First half off</li>
+      <li><span class="swatch t2HF"></span>Second half off</li>
+      <li><span class="swatch closed"></span>Weekend or holiday</li>
+    </ul>
+  </main>
+
+  @if (panelOpen()) {
+    <aside aria-label="Day details">
+      @if (selected(); as summary) {
+        <app-day-summary [date]="selectedDate()" [summary]="summary" [filterText]="filter.text()" />
+      }
+    </aside>
+  }
 </div>
+
+@if (dialogOpen() && selected(); as summary) {
+  <app-day-details
+    [date]="selectedDate()"
+    [summary]="summary"
+    [filterText]="filter.text()"
+    (closed)="dialogOpen.set(false)"
+  />
+}

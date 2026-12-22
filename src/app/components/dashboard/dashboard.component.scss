@@ -1,87 +1,160 @@
-/* =========================
-   DASHBOARD ROOT
-   ========================= */
-.dashboard {
-  padding: 24px;
-  background: linear-gradient(180deg, #0080ff 0%, #ffffff 100%);
+.day-line {
+  margin: 0 0 2px;
+  font-size: 18px;
 }
 
-/* =========================
-   COLUMNS GRID
-   ========================= */
-.leave-columns {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 20px;
+h1 {
+  font-size: 36px;
 }
 
-/* =========================
-   CARD
-   ========================= */
-.leave-column {
-  background: #ffffff;
-  border-radius: 14px;
-  padding: 16px 18px;
-  box-shadow:
-    0 10px 20px rgba(0, 0, 0, 0.04),
-    0 4px 6px rgba(0, 0, 0, 0.03);
-
-  transition: transform 0.25s ease, box-shadow 0.25s ease;
-}
-
-.leave-column:hover {
-  transform: translateY(-4px);
-  box-shadow:
-    0 16px 30px rgba(0, 0, 0, 0.06),
-    0 6px 10px rgba(0, 0, 0, 0.04);
-}
-
-/* =========================
-   CARD TITLE
-   ========================= */
-.leave-column h3 {
-  font-size: 15px;
-  font-weight: 700;
-  color: #1f2937;
-  margin-bottom: 12px;
-  border-bottom: 1px solid #e5e7eb;
-  padding-bottom: 6px;
-}
-
-/* =========================
-   LIST
-   ========================= */
-.leave-column ul {
-  list-style: none;
-  padding: 0;
+ul {
   margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.leave-column li {
-  font-size: 13px;
-  color: #374151;
-  padding: 8px 4px;
-  border-bottom: 1px dashed #e5e7eb;
+small {
+  display: block;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+/* ---------- in/out board ---------- */
+.board {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  margin: 20px 0 32px;
+
+  > div {
+    padding: 16px 20px 20px;
+  }
+
+  > div + div {
+    border-left: 1px solid var(--line);
+  }
+
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+  }
+}
+
+.tag {
+  padding: 7px 12px;
+  border-radius: 8px;
+  background: var(--hover);
+  font-weight: 500;
+
+  &.P { background: var(--planned-tint); color: var(--planned-ink); }
+  &.U { background: var(--unplanned-tint); color: var(--unplanned-ink); }
+  &.half { background: var(--half-tint); color: var(--half-ink); }
+}
+
+/* ---------- four weeks + coming up ---------- */
+.columns {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 32px;
+  align-items: start;
+}
+
+.note {
+  margin: 4px 0 12px;
+}
+
+.weeks {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 1px;
+  overflow: hidden;
+  background: var(--line);
+}
+
+.weekday {
+  padding: 6px 12px;
+  background: var(--page);
+  color: var(--ink-soft);
+  font-weight: 500;
+}
+
+.day {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  box-sizing: border-box;
+  min-height: 78px;
+  padding: 10px 12px;
+  border: 0;
+  background: var(--page);
+  text-align: left;
+
+  &.none { color: var(--ink-soft); }
+  &.medium { background: var(--busy); }
+  &.high { background: var(--very-busy); }
+  &.closed { background: var(--closed); color: var(--ink-soft); }
+  &.past { background: var(--closed); color: var(--ink-soft); }
+  &.today { box-shadow: inset 0 0 0 2px var(--accent); }
+
+  &:focus-visible { outline-offset: -3px; }
+}
+
+button.day:hover .date {
+  text-decoration: underline;
+}
+
+.date {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.more {
+  color: var(--accent-text);
+  font-weight: 500;
+}
+
+.upcoming li {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+
+  & + li {
+    border-top: 1px solid var(--line);
+  }
+
+  small {
+    color: var(--ink-soft);
+  }
 }
 
-.leave-column li:last-child {
-  border-bottom: none;
-}
-
-/* Empty state */
-.leave-column li:only-child {
-  color: #6b7280;
-  font-style: italic;
-}
-
-/* =========================
-   RESPONSIVE
-   ========================= */
 @media (max-width: 900px) {
-  .leave-columns {
+  .columns {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 700px) {
+  h1 {
+    font-size: 28px;
+  }
+
+  .board {
+    grid-template-columns: 1fr;
+
+    > div + div {
+      border-left: 0;
+      border-top: 1px solid var(--line);
+    }
+  }
+
+  .weekday,
+  .day {
+    padding: 8px 4px;
+    font-size: 13px;
+    overflow-wrap: anywhere;
   }
 }

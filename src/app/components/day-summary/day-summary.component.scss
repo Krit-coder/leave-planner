@@ -1,0 +1,53 @@
+h3 {
+  margin: 22px 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+p {
+  margin: 2px 0 0;
+}
+
+.headline {
+  font-size: 16px;
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+
+  > :last-child:not(:first-child) {
+    margin-left: auto;
+    text-align: right;
+  }
+}
+
+.team {
+  min-height: 30px;
+}
+
+.initials {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--hover);
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.nobody {
+  color: var(--danger);
+  font-weight: 600;
+}

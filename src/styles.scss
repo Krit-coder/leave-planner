@@ -1,19 +1,213 @@
+/* Every color in the app is one of these. Dark mode only swaps the values. */
+:root {
+  color-scheme: light;
+
+  --page: #ffffff;
+  --side: #f6f6f9;
+  --hover: #ececf4;
+  --closed: #f7f7fa;        /* weekends and holidays */
+  --selected: #f1f0fd;      /* the day open in the side panel */
+  --line: #e4e4ec;
+  --control-line: #8b8ba0;
+
+  --ink: #1d1d2b;
+  --ink-soft: #5d5d70;
+
+  --accent: #4f46c8;
+  --accent-ink: #ffffff;
+  --accent-tint: #e6e5fb;
+  --accent-text: #3d35b0;
+
+  /* Leave types: solid for bars, tint + ink for labels */
+  --planned: #6c63e0;
+  --planned-tint: #dcdafa;
+  --planned-ink: #352da0;
+  --unplanned: #ec9244;
+  --unplanned-tint: #fde3cf;
+  --unplanned-ink: #8a3d08;
+  --half: #2f9aa5;
+  --half-tint: #d3eef0;
+  --half-ink: #0d5c63;
+
+  --busy: #fdebd8;          /* 30% or more away */
+  --very-busy: #fbd3cc;     /* half or more away */
+  --bar: #c9c6f5;
+  --bar-busy: #ec9244;
+  --bar-very-busy: #d9523f;
+
+  --danger: #a8281b;
+  --danger-tint: #fbe4e0;
+  --shade: rgb(29 29 43 / 45%);
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --page: #16161e;
+  --side: #1d1d27;
+  --hover: #2a2a37;
+  --closed: #1b1b24;
+  --selected: #23223a;
+  --line: #30303e;
+  --control-line: #77778c;
+
+  --ink: #ececf4;
+  --ink-soft: #a6a6ba;
+
+  --accent: #a09af8;
+  --accent-ink: #16161e;
+  --accent-tint: #302e58;
+  --accent-text: #c5c1ff;
+
+  --planned: #8f88f5;
+  --planned-tint: #3b3780;
+  --planned-ink: #e0deff;
+  --unplanned: #e8954f;
+  --unplanned-tint: #5e3719;
+  --unplanned-ink: #ffd4ae;
+  --half: #4db3bd;
+  --half-tint: #1c4b51;
+  --half-ink: #baecf0;
+
+  --busy: #44301f;
+  --very-busy: #562a25;
+  --bar: #57529c;
+  --bar-busy: #e8954f;
+  --bar-very-busy: #f07a66;
+
+  --danger: #ff9c8c;
+  --danger-tint: #4a211c;
+  --shade: rgb(0 0 0 / 60%);
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 400 15px/1.45 'Hanken Grotesk', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+h1 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- shared pieces ---------- */
+.page {
+  box-sizing: border-box;
+  max-width: 1280px;
+  padding: 28px 32px;
+}
+
+.sheet {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.muted {
+  color: var(--ink-soft);
+}
+
+.loading {
+  padding: 32px 0;
+  color: var(--ink-soft);
+}
+
+.field,
+.btn {
+  height: 38px;
+  box-sizing: border-box;
+  border: 1px solid var(--control-line);
+  border-radius: 8px;
+  background: var(--page);
+}
+
+.field {
+  padding: 0 10px;
+}
+
+.btn {
+  padding: 0 14px;
+  font-weight: 500;
+
+  &:hover {
+    background: var(--hover);
+  }
+}
+
 .error-banner {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin: 12px;
+  gap: 12px;
+  margin: 0 0 16px;
   padding: 10px 14px;
   border-radius: 8px;
-  background: #fee2e2;
-  color: #991b1b;
-  font-size: 14px;
+  background: var(--danger-tint);
+  color: var(--danger);
+  font-weight: 500;
 
   button {
     border: 0;
     background: none;
-    color: inherit;
-    font-size: 18px;
-    cursor: pointer;
+    font-size: 20px;
+    line-height: 1;
+  }
+}
+
+/* A label with the leave type on it */
+.tape {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+
+  &.P { background: var(--planned-tint); color: var(--planned-ink); }
+  &.U { background: var(--unplanned-tint); color: var(--unplanned-ink); }
+  &.half { background: var(--half-tint); color: var(--half-ink); }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (max-width: 900px) {
+  .page {
+    padding: 20px 16px;
+  }
+
+  h1 {
+    font-size: 24px;
   }
 }

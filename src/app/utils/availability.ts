@@ -43,6 +43,18 @@ export function summarizeDay(users: User[], leaveOf: (user: User) => LeaveType |
   return summary;
 }
 
+/** "2 off, 1 half day" or "Everyone in". */
+export function describeDay(day: DaySummary): string {
+  const parts: string[] = [];
+  if (day.off.length) {
+    parts.push(`${day.off.length} off`);
+  }
+  if (day.halfDay.length) {
+    parts.push(`${day.halfDay.length} half day${day.halfDay.length > 1 ? 's' : ''}`);
+  }
+  return parts.join(', ') || 'Everyone in';
+}
+
 export interface TeamAvailability {
   name: string;
   total: number;

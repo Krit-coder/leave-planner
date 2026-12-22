@@ -1,0 +1,27 @@
+@if (session(); as s) {
+  @if (s.loggedIn || s.guest) {
+    <aside>
+      <a class="title" routerLink="/dashboard">Leave Planner</a>
+
+      <nav aria-label="Main">
+        <a routerLink="/dashboard" routerLinkActive="active" ariaCurrentWhenActive="page">Today</a>
+        <a routerLink="/leave-planner" routerLinkActive="active" ariaCurrentWhenActive="page">Calendar</a>
+        <a routerLink="/member-stats" routerLinkActive="active" ariaCurrentWhenActive="page">Year totals</a>
+      </nav>
+
+      @if (onCalendar()) {
+        <app-team-filters />
+      }
+
+      <div class="bottom">
+        <button type="button" class="btn theme" (click)="theme.toggle()">
+          {{ theme.theme() === 'dark' ? 'Light mode' : 'Dark mode' }}
+        </button>
+        <div class="session">
+          <span>{{ s.loggedIn ? s.name : 'Guest, view only' }}</span>
+          <button type="button" class="link" (click)="leave()">{{ s.loggedIn ? 'Log out' : 'Log in' }}</button>
+        </div>
+      </div>
+    </aside>
+  }
+}

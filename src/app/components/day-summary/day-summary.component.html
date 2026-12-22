@@ -1,0 +1,54 @@
+<h2>{{ date() | date: 'EEEE d MMMM' }}</h2>
+<p class="headline">{{ summary().available.length }} of {{ total() }} are in all day</p>
+@if (filterText()) {
+  <p class="muted">Only {{ filterText() }}</p>
+}
+
+<h3>Off</h3>
+<ul>
+  @for (a of summary().off; track a.user.id) {
+    <li>
+      <span class="initials" aria-hidden="true">{{ initials(a.user.name) }}</span>
+      <span>{{ a.user.name }}</span>
+      <span class="tape {{ a.type }}">{{ labels[a.type] }}</span>
+    </li>
+  } @empty {
+    <li class="muted">Nobody</li>
+  }
+</ul>
+
+@if (summary().halfDay.length) {
+  <h3>Half day</h3>
+  <ul>
+    @for (a of summary().halfDay; track a.user.id) {
+      <li>
+        <span class="initials" aria-hidden="true">{{ initials(a.user.name) }}</span>
+        <span>{{ a.user.name }}</span>
+        <span class="tape half">{{ labels[a.type] }} off</span>
+      </li>
+    }
+  </ul>
+}
+
+<h3>In by sub-team</h3>
+<ul>
+  @for (t of teams(); track t.name) {
+    <li class="team" [class.nobody]="!t.available">
+      <span>{{ t.name }}</span>
+      <span>{{ t.available }} of {{ t.total }}</span>
+    </li>
+  }
+</ul>
+
+<h3>In all day</h3>
+<ul>
+  @for (u of summary().available; track u.id) {
+    <li>
+      <span class="initials" aria-hidden="true">{{ initials(u.name) }}</span>
+      <span>{{ u.name }}</span>
+      <span class="muted">{{ u.module }}</span>
+    </li>
+  } @empty {
+    <li class="muted">Nobody</li>
+  }
+</ul>

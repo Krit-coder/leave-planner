@@ -17,21 +17,21 @@ describe('AuthService', () => {
 
   it('treats an expired or broken token as logged out', () => {
     storeLogin(2, 0, 60);
-    expect(service.isLoggedIn()).toBeTrue();
+    expect(service.isLoggedIn()).toBe(true);
     storeLogin(2, 0, -1);
-    expect(service.isLoggedIn()).toBeFalse();
+    expect(service.isLoggedIn()).toBe(false);
     localStorage.setItem('token', 'broken');
-    expect(service.isLoggedIn()).toBeFalse();
+    expect(service.isLoggedIn()).toBe(false);
   });
 
   it('lets users edit themselves, managers edit everyone and guests nobody', () => {
     storeLogin(2, 0);
-    expect(service.canEdit(2)).toBeTrue();
-    expect(service.canEdit(3)).toBeFalse();
+    expect(service.canEdit(2)).toBe(true);
+    expect(service.canEdit(3)).toBe(false);
     storeLogin(1, 1);
-    expect(service.canEdit(3)).toBeTrue();
+    expect(service.canEdit(3)).toBe(true);
     service.loginAsGuest();
-    expect(service.canEdit(1)).toBeFalse();
+    expect(service.canEdit(1)).toBe(false);
   });
 
   it('leaves guest mode after a login', () => {
@@ -41,8 +41,8 @@ describe('AuthService', () => {
     TestBed.inject(HttpTestingController).expectOne(r => r.url.endsWith('/auth/login'))
       .flush({ token, userId: 2, name: 'A', role: 'Developer', managerAccess: 0 });
 
-    expect(service.isLoggedIn()).toBeTrue();
-    expect(service.isGuest()).toBeFalse();
+    expect(service.isLoggedIn()).toBe(true);
+    expect(service.isGuest()).toBe(false);
     expect(localStorage.getItem('guest')).toBeNull();
   });
 });

@@ -1,40 +1,58 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { LeaveApiService } from '../../services/leave-api.service';
-import { addDays, toIsoDate } from '../../utils/date';
 import { DashboardComponent } from './dashboard.component';
 
 describe('DashboardComponent', () => {
-  let api: jasmine.SpyObj<LeaveApiService>;
+  const api = { getUsers: vi.fn(), getLeaves: vi.fn(), getHolidays: vi.fn() };
+
+  /** Opens the dashboard as if it were the given day in December 2026. */
+  async function open(day: number): Promise<HTMLElement> {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, day, 9) });
+    const fixture = TestBed.createComponent(DashboardComponent);
+    await fixture.whenStable();
+    return fixture.nativeElement;
+  }
+  const text = (element: Element | null) => element!.textContent!.replace(/\s+/g, ' ').trim();
 
   beforeEach(() => {
-    api = jasmine.createSpyObj('LeaveApiService', ['getUsers', 'getLeaves']);
-    api.getUsers.and.returnValue(of([]));
-    TestBed.configureTestingModule({
-      imports: [DashboardComponent],
-      providers: [{ provide: LeaveApiService, useValue: api }]
-    });
+    const user = (id: number, name: string) => ({ id, name, role: 'Developer', location: 'Pune', module: 'Sales' });
+    api.getUsers.mockReturnValue(of([user(1, 'Meera'), user(2, 'Arjun'), user(3, 'Kavya')]));
+    api.getHolidays.mockReturnValue(of([{ date: '2026-12-25', name: 'Christmas' }]));
+    api.getLeaves.mockReturnValue(of([
+      { userId: 2, leaveDate: '2026-12-22', type: 'P' },
+      { userId: 3, leaveDate: '2026-12-22', type: '1HF' },
+      { userId: 1, leaveDate: '2026-12-24', type: 'P' },
+      { userId: 1, leaveDate: '2026-12-28', type: 'P' },
+      { userId: 2, leaveDate: '2026-12-28', type: 'P' }
+    ]));
+    TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: LeaveApiService, useValue: api }] });
   });
 
-  it('puts each leave in the right column', () => {
-    const inDays = (days: number) => ({ userId: 2, leaveDate: toIsoDate(addDays(new Date(), days)), type: 'P' as const });
-    api.getLeaves.and.returnValue(of([inDays(0), inDays(7), inDays(8)]));
-    const component = TestBed.createComponent(DashboardComponent).componentInstance;
+  afterEach(() => vi.useRealTimers());
 
-    component.ngOnInit();
+  it('shows who is in today and what comes up', async () => {
+    const page = await open(22);
 
-    expect(component.todayLeaves.length).toBe(1);
-    expect(component.nextWeekLeaves.length).toBe(1);
-    expect(component.nextMonthLeaves.length).toBe(2);
+    expect(text(page.querySelector('h1'))).toBe('1 of 3 people are in all day');
+    expect(text(page.querySelector('.board .in'))).toContain('Meera');
+    expect(text(page.querySelector('.upcoming'))).toContain('Meera Thu 24 Dec to Mon 28 Dec, 2 days');
+    expect(text(page.querySelector('.note'))).toContain('Mon 28 Dec (2 off)');
   });
 
-  it('stops loading and says so when the server is down', () => {
-    api.getLeaves.and.returnValue(throwError(() => new Error()));
-    const component = TestBed.createComponent(DashboardComponent).componentInstance;
+  it('shows the next working day on a holiday', async () => {
+    const page = await open(25);
 
-    component.ngOnInit();
+    expect(text(page.querySelector('.day-line'))).toContain('Next working day: Monday 28 December');
+    expect(text(page.querySelector('h1'))).toBe('1 of 3 people are in all day');
+  });
 
-    expect(component.loading).toBeFalse();
-    expect(component.error).toContain('Could not load');
+  it('says so when the server is down', async () => {
+    api.getLeaves.mockReturnValue(throwError(() => new Error()));
+    const page = await open(22);
+
+    expect(text(page.querySelector('.error-banner'))).toContain('Could not load');
+    expect(page.querySelector('.loading')).toBeNull();
   });
 });

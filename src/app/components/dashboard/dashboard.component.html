@@ -1,35 +1,121 @@
-<div class="dashboard">
-  <p class="error-banner" *ngIf="error">{{ error }}</p>
-  <p *ngIf="loading">Loading…</p>
-  <div class="leave-columns" *ngIf="!loading && !error">
-    <div class="leave-column">
-      <h3>On Leave Today</h3>
-      <ul>
-        <li *ngFor="let l of todayLeaves">
-          {{ getUserName(l.userId) }} ({{ labels[l.type] }})
-        </li>
-        <li *ngIf="todayLeaves.length === 0">No one on leave</li>
-      </ul>
-    </div>
+<main class="page">
+  @if (error()) {
+    <p class="error-banner" role="alert">{{ error() }}</p>
+  } @else if (loading()) {
+    <p class="loading">Loading the team…</p>
+  } @else {
+    <p class="day-line">
+      @if (boardDate() === today) {
+        Today, {{ boardDate() | date: 'EEEE d MMMM' }}
+      } @else {
+        Nobody works today. Next working day: {{ boardDate() | date: 'EEEE d MMMM' }}
+      }
+    </p>
+    <h1>{{ board().available.length }} of {{ total() }} people are in all day</h1>
 
-    <div class="leave-column">
-      <h3>Next 7 Days</h3>
-      <ul>
-        <li *ngFor="let l of nextWeekLeaves">
-          {{ getUserName(l.userId) }} – {{ l.leaveDate | date: 'EEE, d MMM' }} ({{ labels[l.type] }})
-        </li>
-        <li *ngIf="nextWeekLeaves.length === 0">No upcoming leaves</li>
-      </ul>
-    </div>
+    <!-- In/out board -->
+    <section class="board sheet" aria-label="In and out board">
+      <div class="in">
+        <h2>In</h2>
+        <ul>
+          @for (u of board().available; track u.id) {
+            <li class="tag">{{ u.name }}</li>
+          } @empty {
+            <li class="muted">Nobody</li>
+          }
+        </ul>
+      </div>
+      <div>
+        <h2>Half day</h2>
+        <ul>
+          @for (a of board().halfDay; track a.user.id) {
+            <li class="tag half">{{ a.user.name }}<small>{{ labels[a.type] }} off</small></li>
+          } @empty {
+            <li class="muted">Nobody</li>
+          }
+        </ul>
+      </div>
+      <div>
+        <h2>Off</h2>
+        <ul>
+          @for (a of board().off; track a.user.id) {
+            <li class="tag {{ a.type }}">{{ a.user.name }}<small>{{ labels[a.type] }}</small></li>
+          } @empty {
+            <li class="muted">Nobody</li>
+          }
+        </ul>
+      </div>
+    </section>
 
-    <div class="leave-column">
-      <h3>Next 30 Days</h3>
-      <ul>
-        <li *ngFor="let l of nextMonthLeaves">
-          {{ getUserName(l.userId) }} – {{ l.leaveDate | date: 'EEE, d MMM' }} ({{ labels[l.type] }})
-        </li>
-        <li *ngIf="nextMonthLeaves.length === 0">No upcoming leaves</li>
-      </ul>
+    <div class="columns">
+      <section>
+        <h2>Next four weeks</h2>
+        <p class="muted note">
+          @if (busiest().length) {
+            Busiest:
+            @for (day of busiest(); track day.date) {
+              {{ day.date | date: 'EEE d MMM' }} ({{ describe(day.summary) }}){{ $last ? '' : '; ' }}
+            }
+          } @else {
+            No day has more than one person off.
+          }
+        </p>
+
+        <div class="weeks sheet">
+          @for (name of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']; track name) {
+            <div class="weekday">{{ name }}</div>
+          }
+          @for (day of planner(); track day.date) {
+            @if (day.holiday) {
+              <div class="day closed">
+                <span class="date">{{ day.date | date: 'd MMM' }}</span>
+                <span>{{ day.holiday }}</span>
+              </div>
+            } @else {
+              <button
+                type="button"
+                class="day {{ day.summary.level }}"
+                [class.past]="day.past"
+                [class.today]="day.date === today"
+                (click)="selectedDate.set(day.date)"
+              >
+                <span class="date">{{ day.date | date: 'd MMM' }}</span>
+                <span>{{ describe(day.summary) }}</span>
+              </button>
+            }
+          }
+        </div>
+      </section>
+
+      <section>
+        <h2>Coming up</h2>
+        <p class="muted note">Leave after {{ boardDate() | date: 'd MMMM' }}</p>
+        <ul class="upcoming sheet">
+          @for (r of upcoming().slice(0, maxUpcoming); track r.userId + r.from) {
+            <li>
+              <span>
+                {{ r.name }}
+                <small>
+                  {{ r.from | date: 'EEE d MMM' }}
+                  @if (r.to !== r.from) {
+                    to {{ r.to | date: 'EEE d MMM' }}, {{ r.days }} days
+                  }
+                </small>
+              </span>
+              <span class="tape {{ r.type === 'P' || r.type === 'U' ? r.type : 'half' }}">{{ labels[r.type] }}</span>
+            </li>
+          } @empty {
+            <li class="muted">Nobody has planned leave yet.</li>
+          }
+          @if (upcoming().length > maxUpcoming) {
+            <li><a class="more" routerLink="/leave-planner">{{ upcoming().length - maxUpcoming }} more in the calendar</a></li>
+          }
+        </ul>
+      </section>
     </div>
-  </div>
-</div>
+  }
+
+  @if (selected(); as day) {
+    <app-day-details [date]="day.date" [summary]="day.summary" (closed)="selectedDate.set(null)" />
+  }
+</main>

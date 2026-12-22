@@ -2,13 +2,14 @@ import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { Mock } from 'vitest';
 import { storeLogin } from '../testing/session';
 import { authInterceptor } from './auth.interceptor';
 
 describe('authInterceptor', () => {
   let http: HttpClient;
   let backend: HttpTestingController;
-  let navigate: jasmine.Spy;
+  let navigate: Mock;
 
   beforeEach(() => {
     localStorage.clear();
@@ -17,7 +18,7 @@ describe('authInterceptor', () => {
     });
     http = TestBed.inject(HttpClient);
     backend = TestBed.inject(HttpTestingController);
-    navigate = spyOn(TestBed.inject(Router), 'navigate');
+    navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
   });
 
   afterEach(() => localStorage.clear());
@@ -29,7 +30,7 @@ describe('authInterceptor', () => {
 
     storeLogin(2, 0, -1);
     http.get('/api/users').subscribe();
-    expect(backend.expectOne('/api/users').request.headers.has('Authorization')).toBeFalse();
+    expect(backend.expectOne('/api/users').request.headers.has('Authorization')).toBe(false);
   });
 
   it('goes to the login page when the server answers 401', () => {

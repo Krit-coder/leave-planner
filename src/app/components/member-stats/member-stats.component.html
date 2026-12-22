@@ -1,38 +1,53 @@
-<div class="stats-container">
-  <h2>Member Leave Statistics</h2>
+<main class="page">
+  <div class="top">
+    <h1>Leave days in {{ year() }}</h1>
+    <label>
+      Year
+      <select class="field" [(ngModel)]="year" (ngModelChange)="load()">
+        @for (y of years; track y) {
+          <option [ngValue]="y">{{ y }}</option>
+        }
+      </select>
+    </label>
+  </div>
 
-  <label class="year-filter">
-    Year
-    <select [(ngModel)]="year" (ngModelChange)="load()">
-      <option *ngFor="let y of years" [ngValue]="y">{{ y }}</option>
-    </select>
-  </label>
-
-  <p class="error-banner" *ngIf="error">{{ error }}</p>
-
-  <div *ngIf="loading" class="loading">Loading stats…</div>
-
-  <table *ngIf="!loading && !error" class="stats-table">
-    <thead>
-      <tr>
-        <th>Name</th>
-        <th>Role</th>
-        <th>Planned</th>
-        <th>Unplanned</th>
-        <th>Half Days</th>
-        <th>Total Leaves</th>
-      </tr>
-    </thead>
-
-    <tbody>
-      <tr *ngFor="let row of rows">
-        <td>{{ row.name }}</td>
-        <td>{{ row.role }}</td>
-        <td>{{ row.planned }}</td>
-        <td>{{ row.unplanned }}</td>
-        <td>{{ row.halfDays }}</td>
-        <td class="total">{{ row.total }}</td>
-      </tr>
-    </tbody>
-  </table>
-</div>
+  @if (error()) {
+    <p class="error-banner" role="alert">{{ error() }}</p>
+  } @else if (loading()) {
+    <p class="loading">Loading {{ year() }}…</p>
+  } @else {
+    <div class="sheet scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th class="number">Planned</th>
+            <th class="number">Unplanned</th>
+            <th class="number">Half days</th>
+            <th class="number">Total days</th>
+            <th class="bar-col"><span class="visually-hidden">Bar</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track row.id) {
+            <tr>
+              <td>{{ row.name }}<small>{{ row.role }}</small></td>
+              <td class="number">{{ row.planned }}</td>
+              <td class="number">{{ row.unplanned }}</td>
+              <td class="number">{{ row.halfDays }}</td>
+              <td class="number total">{{ row.total }}</td>
+              <td class="bar-col" aria-hidden="true">
+                <div class="bar">
+                  <span class="P" [style.width.%]="percent(row.planned)"></span>
+                  <span class="U" [style.width.%]="percent(row.unplanned)"></span>
+                  <span class="half" [style.width.%]="percent(row.halfDays * 0.5)"></span>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="muted">Two half days count as one day in the total.</p>
+  }
+</main>

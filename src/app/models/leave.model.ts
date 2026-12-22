@@ -15,8 +15,8 @@ export interface Holiday {
 export const LEAVE_LABELS: Record<LeaveType, string> = {
   P: 'Planned',
   U: 'Unplanned',
-  '1HF': 'First Half',
-  '2HF': 'Second Half'
+  '1HF': 'First half',
+  '2HF': 'Second half'
 };
 
 const CLICK_ORDER: LeaveType[] = ['P', '1HF', '2HF', 'U'];
