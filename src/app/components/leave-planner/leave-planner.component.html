@@ -99,6 +99,29 @@
             </div>
           </th>
         </tr>
+
+        <!-- How many people are away each day, for the people shown below -->
+        <tr class="count-row">
+          <th class="name-col">On leave</th>
+          <th
+            *ngFor="let d of daysInMonth"
+            [class.weekend]="isWeekend(d)"
+            [class.holiday]="isHoliday(d)"
+          >
+            <button
+              *ngIf="summaries.get(d) as s"
+              type="button"
+              class="count-btn"
+              [ngClass]="s.level"
+              [attr.aria-label]="countLabel(d, s)"
+              [title]="countLabel(d, s)"
+              (click)="selectedDay = d"
+            >
+              <span *ngIf="s.off.length || !s.halfDay.length">{{ s.off.length }} off</span>
+              <span *ngIf="s.halfDay.length">{{ s.halfDay.length }} half</span>
+            </button>
+          </th>
+        </tr>
       </thead>
 
       <tbody>
@@ -135,4 +158,14 @@
       </tbody>
     </table>
   </div>
+
+  <ng-container *ngIf="selectedDay as d">
+    <app-day-details
+      *ngIf="summaries.get(d) as s"
+      [date]="getDate(d)"
+      [summary]="s"
+      [filterText]="filterText"
+      (closed)="selectedDay = null"
+    ></app-day-details>
+  </ng-container>
 </div>

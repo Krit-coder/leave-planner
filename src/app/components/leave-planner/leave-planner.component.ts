@@ -7,12 +7,14 @@ import { LeaveApiService } from '../../services/leave-api.service';
 import { AuthService } from '../../services/auth.service';
 import { User } from '../../models/user.model';
 import { LEAVE_LABELS, LeaveType, nextLeaveType } from '../../models/leave.model';
+import { DaySummary, summarizeDay } from '../../utils/availability';
 import { toIsoDate } from '../../utils/date';
+import { DayDetailsComponent } from '../day-details/day-details.component';
 
 @Component({
   selector: 'app-leave-planner',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, DayDetailsComponent],
   templateUrl: './leave-planner.component.html',
   styleUrls: ['./leave-planner.component.scss']
 })
@@ -39,6 +41,9 @@ export class LeavePlannerComponent implements OnInit {
   currentYear = new Date().getFullYear();
   years: number[] = [];
   daysInMonth: number[] = [];
+
+  summaries = new Map<number, DaySummary>(); // working day → who is off, for the filtered people
+  selectedDay: number | null = null;         // the day open in the side panel
 
   loading = true;
   error = '';
@@ -98,6 +103,8 @@ export class LeavePlannerComponent implements OnInit {
 
     this.monthRequest?.unsubscribe(); // ignore a slower answer for the previous month
     this.leaves.clear();
+    this.summaries.clear();
+    this.selectedDay = null;
     this.loading = true;
     this.error = '';
 
@@ -109,6 +116,7 @@ export class LeavePlannerComponent implements OnInit {
         this.leaves = new Map(leaves.map(l => [this.key(l.userId, l.leaveDate), l.type]));
         this.holidays = new Map(holidays.map(h => [h.date, h.name]));
         this.loading = false;
+        this.updateSummaries();
       },
       error: () => {
         this.error = 'Could not load this month. Please try again.';
@@ -148,6 +156,7 @@ export class LeavePlannerComponent implements OnInit {
         } else {
           this.leaves.delete(key);
         }
+        this.updateSummaries();
       },
       error: (err: HttpErrorResponse) => {
         this.saving.delete(key);
@@ -164,6 +173,30 @@ export class LeavePlannerComponent implements OnInit {
     return this.leaves.get(this.key(userId, this.getDate(day)));
   }
 
+  /* ---------- WHO IS OFF ---------- */
+  /** Runs only when leaves, people or filters change, not on every screen refresh. */
+  private updateSummaries() {
+    this.summaries.clear();
+    if (this.loading || !this.filteredUsers.length) {
+      return; // no numbers is better than a wrong "0 off"
+    }
+    for (const day of this.daysInMonth.filter(d => !this.isDisabledDay(d))) {
+      this.summaries.set(day, summarizeDay(this.filteredUsers, u => this.getLeave(u.id, day)));
+    }
+  }
+
+  countLabel(day: number, summary: DaySummary): string {
+    const half = summary.halfDay.length ? `, ${summary.halfDay.length} on half day` : '';
+    return `${this.getDayName(day)} ${day}: ${summary.off.length} of ${this.filteredUsers.length} off${half}. Show details`;
+  }
+
+  /** The active filters in words, for the side panel. Empty when everyone is shown. */
+  get filterText(): string {
+    return [this.selectedRole, this.selectedLocation, this.selectedModule]
+      .filter(value => value !== 'ALL')
+      .join(' · ');
+  }
+
   /* ---------- FILTERS ---------- */
   applyFilters() {
     this.filteredUsers = this.users.filter(u =>
@@ -171,6 +204,7 @@ export class LeavePlannerComponent implements OnInit {
       (this.selectedLocation === 'ALL' || u.location === this.selectedLocation) &&
       (this.selectedModule === 'ALL' || u.module === this.selectedModule)
     );
+    this.updateSummaries();
   }
 
   private filterOptions(values: string[]): string[] {

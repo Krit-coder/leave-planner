@@ -1,6 +1,6 @@
 # LeavePlanner - Frontend (Angular)
 
-Frontend application for the Leave Planner system, built using **Angular**, focused on providing a clean and user-friendly interface for managing and viewing employee leaves.
+Frontend application for the Leave Planner system, built using **Angular**, so a team can see at a glance who is off on any day. Leave approval stays in the company's own HR tool; this is the shared team view.
 
 🔗 Live Demo: https://krit-coder.github.io/leave-planner/
 
@@ -8,9 +8,10 @@ Frontend application for the Leave Planner system, built using **Angular**, focu
 
 ## 🚀 Features
 
-- Login and authentication UI
-- Role-based views (Admin / User)
-- Interactive leave calendar
+- One shared calendar of the whole team's leave
+- Daily count of who is off, filtered by role, location or sub-team
+- Day details: who is off, who is available, and the split by sub-team
+- Login: users edit their own leave, managers can edit everyone's
 - Leave statistics dashboard
 - View-only guest access
 - Responsive design
@@ -44,7 +45,7 @@ npm install
 ng serve
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+Once the server is running, open your browser and navigate to `http://localhost:4200/leave-planner/`. The [backend](https://github.com/Krit-coder/leave-planner-backend) must be running too. The application will automatically reload whenever you modify any of the source files.
 
 ---
 

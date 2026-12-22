@@ -77,4 +77,41 @@ describe('LeavePlannerComponent', () => {
     expect(component.error).toBe('Nope');
     expect(component.getLeave(2, 22)).toBeUndefined();
   });
+
+  it('counts who is off each working day and follows edits and filters', () => {
+    const button = (label: string) =>
+      (fixture.nativeElement.querySelector(`.count-btn[aria-label^="${label}"]`) as HTMLElement | null)?.innerText.trim();
+
+    expect(button('Mon 21:')).toBe('1 off');
+    expect(button('Tue 22:')).toBe('0 off');
+    expect(component.summaries.has(25)).toBeFalse(); // holiday
+    expect(component.summaries.has(26)).toBeFalse(); // Saturday
+
+    component.onCellClick(2, 22);
+    fixture.detectChanges();
+    expect(button('Tue 22:')).toBe('1 off');
+
+    component.selectedRole = 'Tester'; // hides Arjun, who is the one off
+    component.applyFilters();
+    fixture.detectChanges();
+    expect(button('Tue 22:')).toBe('0 off');
+  });
+
+  it('opens the day details and closes them again', () => {
+    fixture.nativeElement.querySelector('.count-btn[aria-label^="Mon 21:"]').click();
+    fixture.detectChanges();
+    const dialog: HTMLDialogElement = fixture.nativeElement.querySelector('dialog');
+    expect(dialog.open).toBeTrue();
+    expect(dialog.innerText).toContain('1 of 2 available');
+
+    component.changeMonth(1);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('dialog')).toBeNull();
+  });
+
+  it('shows no count when the month could not be loaded', () => {
+    api.getLeaves.and.returnValue(throwError(() => new Error()));
+    component.changeMonth(1);
+    expect(component.summaries.size).toBe(0);
+  });
 });
