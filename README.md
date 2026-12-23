@@ -74,4 +74,6 @@ All people in the demo data are made up.
 
 ---
 
-This project is for learning and demonstration purposes.
+## License
+
+[MIT](LICENSE)
