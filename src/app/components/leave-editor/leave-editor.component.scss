@@ -1,0 +1,132 @@
+dialog {
+  box-sizing: border-box;
+  width: min(360px, calc(100vw - 16px));
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--page);
+  color: inherit;
+  box-shadow: 0 12px 40px var(--shade);
+
+  /* The calendar stays visible behind the window, with the chosen days marked */
+  &::backdrop {
+    background: transparent;
+  }
+}
+
+.body {
+  display: grid;
+  gap: 12px;
+  padding: 16px 18px 18px;
+}
+
+.head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.close {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font-size: 22px;
+  line-height: 1;
+
+  &:hover {
+    background: var(--hover);
+  }
+}
+
+label {
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+.field {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.dates {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+p {
+  margin: 0;
+}
+
+.info {
+  color: var(--ink-soft);
+}
+
+.problem {
+  color: var(--danger);
+  font-weight: 500;
+}
+
+.clash {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--unplanned-tint);
+  color: var(--unplanned-ink);
+
+  ul {
+    margin: 2px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+}
+
+.types {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+
+  button {
+    height: 42px;
+    border: 0;
+    border-radius: 8px;
+    font-weight: 600;
+
+    &:hover:enabled {
+      outline: 2px solid currentcolor;
+    }
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+  }
+}
+
+.tP { background: var(--planned-tint); color: var(--planned-ink); }
+.tU { background: var(--unplanned-tint); color: var(--unplanned-ink); }
+.t1HF,
+.t2HF { background: var(--half-tint); color: var(--half-ink); }
+
+.remove {
+  color: var(--danger);
+}
+
+/* On a phone the window sits at the bottom, near the thumb */
+@media (max-width: 699px) {
+  dialog {
+    width: 100vw;
+    max-width: none;
+    margin: auto 0 0;
+    border-radius: 16px 16px 0 0;
+
+    &::backdrop {
+      background: var(--shade);
+    }
+  }
+}

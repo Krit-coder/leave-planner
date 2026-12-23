@@ -18,13 +18,3 @@ export const LEAVE_LABELS: Record<LeaveType, string> = {
   '1HF': 'First half',
   '2HF': 'Second half'
 };
-
-const CLICK_ORDER: LeaveType[] = ['P', '1HF', '2HF', 'U'];
-
-/** What one click on a calendar cell changes the leave to. null = remove it. */
-export function nextLeaveType(current: LeaveType | undefined): LeaveType | null {
-  if (!current) {
-    return CLICK_ORDER[0];
-  }
-  return CLICK_ORDER[CLICK_ORDER.indexOf(current) + 1] ?? null;
-}

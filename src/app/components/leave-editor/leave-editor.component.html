@@ -1,0 +1,81 @@
+<dialog #dialog aria-labelledby="editor-title" (close)="closed.emit()" (click)="onDialogClick($event)">
+  <div class="body">
+    <div class="head">
+      <h2 id="editor-title">Leave for {{ person()?.name }}</h2>
+      <button type="button" class="close" (click)="close()" aria-label="Close">×</button>
+    </div>
+
+    @if (editable().length > 1) {
+      <label class="who">
+        Person
+        <select class="field" [(ngModel)]="userId">
+          @for (u of editable(); track u.id) {
+            <option [ngValue]="u.id">{{ u.name }}</option>
+          }
+        </select>
+      </label>
+    }
+
+    <div class="dates">
+      <label>
+        First day
+        <input class="field" type="date" name="from" [(ngModel)]="from" />
+      </label>
+      <label>
+        Last day
+        <input class="field" type="date" name="to" [(ngModel)]="to" />
+      </label>
+    </div>
+
+    <p class="info" aria-live="polite">
+      @if (dateProblem()) {
+        <span class="problem">{{ dateProblem() }}</span>
+      } @else if (loadFailed()) {
+        <span class="problem">Could not check these dates. You can still save.</span>
+      } @else if (workingDays(); as days) {
+        @if (days.length) {
+          {{ days.length }} working day{{ days.length > 1 ? 's' : '' }}. Weekends and holidays are skipped.
+        } @else {
+          <span class="problem">There is no working day in this range.</span>
+        }
+      } @else {
+        Checking the dates…
+      }
+    </p>
+
+    @if (clashes().length) {
+      <div class="clash" role="status">
+        <strong>Few people left in {{ person()?.module }}</strong>
+        <ul>
+          @for (c of shownClashes(); track c.date) {
+            <li>
+              {{ c.date | date: 'EEE d MMM' }}: {{ c.away.join(', ') }} away, so
+              {{ c.left ? 'only ' + c.left + ' of ' + c.total : 'nobody' }} would be in all day
+            </li>
+          }
+        </ul>
+        @if (clashes().length > shownClashes().length) {
+          <span>and {{ clashes().length - shownClashes().length }} more
+            day{{ clashes().length - shownClashes().length > 1 ? 's' : '' }}</span>
+        }
+      </div>
+    }
+
+    @if (error()) {
+      <p class="problem" role="alert">{{ error() }}</p>
+    }
+
+    <div class="types" role="group" aria-label="Save as">
+      @for (type of types; track type) {
+        <button type="button" class="t{{ type }}" (click)="save(type)"
+          [disabled]="saving() || !!dateProblem() || workingDays()?.length === 0">
+          {{ labels[type] }}{{ type === '1HF' || type === '2HF' ? ' off' : '' }}
+        </button>
+      }
+    </div>
+
+    @if (hasLeave()) {
+      <button type="button" class="btn remove" (click)="remove()" [disabled]="saving()">Remove leave</button>
+    }
+  </div>
+</dialog>

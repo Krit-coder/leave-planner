@@ -23,11 +23,12 @@ export class LeaveApiService {
     return this.http.get<Holiday[]>(`${this.apiUrl}/holidays`, { params: { startDate, endDate } });
   }
 
-  setLeave(userId: number, date: string, type: LeaveType): Observable<Leave> {
-    return this.http.put<Leave>(`${this.apiUrl}/leaves`, { userId, date, type });
+  /** Saves every working day from the first to the last date, and returns the saved days. */
+  setLeave(userId: number, startDate: string, endDate: string, type: LeaveType): Observable<Leave[]> {
+    return this.http.put<Leave[]>(`${this.apiUrl}/leaves`, { userId, startDate, endDate, type });
   }
 
-  removeLeave(userId: number, date: string): Observable<void> {
-    return this.http.delete<void>(`${this.apiUrl}/leaves`, { params: { userId, date } });
+  removeLeave(userId: number, startDate: string, endDate: string): Observable<void> {
+    return this.http.delete<void>(`${this.apiUrl}/leaves`, { params: { userId, startDate, endDate } });
   }
 }

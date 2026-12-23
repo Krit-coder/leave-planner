@@ -1,16 +1,16 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { Component, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Observable, Subscription, forkJoin } from 'rxjs';
-import { LEAVE_LABELS, LeaveType, nextLeaveType } from '../../models/leave.model';
+import { Subscription, forkJoin } from 'rxjs';
+import { LEAVE_LABELS, LeaveType } from '../../models/leave.model';
 import { User } from '../../models/user.model';
 import { AuthService } from '../../services/auth.service';
 import { LeaveApiService } from '../../services/leave-api.service';
 import { TeamFilterService } from '../../services/team-filter.service';
 import { DaySummary, describeDay, summarizeDay } from '../../utils/availability';
-import { isWeekend, toIsoDate } from '../../utils/date';
+import { isWeekend, parseIsoDate, toIsoDate } from '../../utils/date';
 import { DayDetailsComponent } from '../day-details/day-details.component';
 import { DaySummaryComponent } from '../day-summary/day-summary.component';
+import { LeaveChange, LeaveEditorComponent, LeaveSelection } from '../leave-editor/leave-editor.component';
 import { TeamFiltersComponent } from '../team-filters/team-filters.component';
 
 interface Day {
@@ -36,9 +36,13 @@ const WIDE_SCREEN = '(min-width: 1200px)';
 
 @Component({
   selector: 'app-leave-planner',
-  imports: [FormsModule, DayDetailsComponent, DaySummaryComponent, TeamFiltersComponent],
+  imports: [FormsModule, DayDetailsComponent, DaySummaryComponent, LeaveEditorComponent, TeamFiltersComponent],
   templateUrl: './leave-planner.component.html',
-  styleUrl: './leave-planner.component.scss'
+  styleUrl: './leave-planner.component.scss',
+  host: {
+    '(document:pointerup)': 'endDrag()',
+    '(document:pointercancel)': 'cancelDrag()'
+  }
 })
 export class LeavePlannerComponent {
   private api = inject(LeaveApiService);
@@ -67,7 +71,6 @@ export class LeavePlannerComponent {
 
   private leaves = signal<ReadonlyMap<string, LeaveType>>(new Map());  // "userId_YYYY-MM-DD" → type
   private holidays = signal<ReadonlyMap<string, string>>(new Map());   // "YYYY-MM-DD" → name
-  private saving = new Set<string>();                                  // cells waiting for the server
   private monthRequest?: Subscription;
 
   readonly days = computed<Day[]>(() => {
@@ -131,13 +134,13 @@ export class LeavePlannerComponent {
     this.month.set(target.getMonth());
     this.year.set(target.getFullYear());
 
-    if (!this.years().includes(this.year())) {
-      this.years.update(years => [...years, this.year()].sort((a, b) => a - b));
-    }
     this.loadMonth();
   }
 
   loadMonth() {
+    if (!this.years().includes(this.year())) {
+      this.years.update(years => [...years, this.year()].sort((a, b) => a - b));
+    }
     const start = toIsoDate(new Date(this.year(), this.month(), 1));
     const end = toIsoDate(new Date(this.year(), this.month() + 1, 0));
 
@@ -145,6 +148,7 @@ export class LeavePlannerComponent {
     this.leaves.set(new Map());
     this.clickedDate.set(null);
     this.dialogOpen.set(false);
+    this.editor.set(null);
     this.loading.set(true);
     this.loadFailed.set(false);
     this.error.set('');
@@ -198,45 +202,95 @@ export class LeavePlannerComponent {
   }
 
   /* ---------- EDIT ---------- */
-  onCellClick(userId: number, day: Day) {
-    if (day.closed || this.auth.isGuest()) {
+  readonly editor = signal<{ start: LeaveSelection; anchor?: DOMRect } | null>(null);
+  readonly editable = computed(() => this.filter.users().filter(user => this.auth.canEdit(user.id)));
+
+  /** The cells being dragged over: `start` is where the drag began, `end` can be before or after it. */
+  private drag = signal<{ userId: number; start: string; end: string; anchor: DOMRect } | null>(null);
+  private marked = computed<LeaveSelection | null>(() => {
+    const drag = this.drag();
+    if (drag) {
+      const [from, to] = [drag.start, drag.end].sort();
+      return { userId: drag.userId, from, to };
+    }
+    return this.editor()?.start ?? null;
+  });
+
+  isMarked(userId: number, day: Day): boolean {
+    const marked = this.marked();
+    return !!marked && marked.userId === userId && marked.from <= day.date && day.date <= marked.to;
+  }
+
+  /** Mouse or pen: a drag can start here. A finger scrolls the calendar instead, see tapCell. */
+  startDrag(event: PointerEvent, userId: number, day: Day) {
+    if (event.pointerType !== 'touch' && event.button === 0 && this.mayEdit(userId, day)) {
+      this.drag.set({ userId, start: day.date, end: day.date, anchor: rectOf(event) });
+    }
+  }
+
+  dragOver(event: PointerEvent, userId: number, day: Day) {
+    const drag = this.drag();
+    if (drag?.userId === userId) {
+      this.drag.set({ ...drag, end: day.date, anchor: rectOf(event) });
+    }
+  }
+
+  endDrag() {
+    const start = this.marked();
+    const drag = this.drag();
+    if (drag && start) {
+      this.drag.set(null);
+      this.editor.set({ start, anchor: drag.anchor });
+    }
+  }
+
+  cancelDrag() {
+    this.drag.set(null);
+  }
+
+  tapCell(event: MouseEvent, userId: number, day: Day) {
+    if ((event as PointerEvent).pointerType === 'touch' && this.mayEdit(userId, day)) {
+      this.editor.set({ start: { userId, from: day.date, to: day.date }, anchor: rectOf(event) });
+    }
+  }
+
+  /** The button works for everything dragging can't: a phone, the keyboard, or leave in another month. */
+  addLeave() {
+    const people = this.editable();
+    const own = people.find(user => user.id === this.auth.getUser().userId) ?? people[0];
+    this.editor.set({ start: { userId: own.id, from: this.selectedDate(), to: this.selectedDate() } });
+  }
+
+  applyChange({ userId, from, to, leaves }: LeaveChange) {
+    const firstDay = this.days()[0].date;
+    const lastDay = this.days().at(-1)!.date;
+    if (to < firstDay || from > lastDay) {
+      // Show the month that was just changed
+      const target = parseIsoDate(from);
+      this.month.set(target.getMonth());
+      this.year.set(target.getFullYear());
+      this.loadMonth();
       return;
     }
-    if (!this.auth.canEdit(userId)) {
-      this.error.set('You can only edit your own row.');
-      return;
-    }
-
-    const cell = key(userId, day.date);
-    if (this.saving.has(cell)) {
-      return; // the last click on this cell is still being saved
-    }
-
-    const next = nextLeaveType(this.leaves().get(cell));
-    const request: Observable<unknown> = next
-      ? this.api.setLeave(userId, day.date, next)
-      : this.api.removeLeave(userId, day.date);
-
-    this.error.set('');
-    this.saving.add(cell);
-    request.subscribe({
-      next: () => {
-        this.saving.delete(cell);
-        this.leaves.update(leaves => {
-          const changed = new Map(leaves);
-          if (next) {
-            changed.set(cell, next);
-          } else {
-            changed.delete(cell);
-          }
-          return changed;
-        });
-      },
-      error: (err: HttpErrorResponse) => {
-        this.saving.delete(cell);
-        this.error.set(err.error?.detail ?? 'Could not save the change. Try again.');
+    this.leaves.update(current => {
+      const changed = new Map(current);
+      for (const { date } of this.days()) {
+        if (from <= date && date <= to) {
+          changed.delete(key(userId, date));
+        }
       }
+      leaves.forEach(leave => changed.set(key(userId, leave.leaveDate), leave.type));
+      return changed;
     });
+  }
+
+  private mayEdit(userId: number, day: Day): boolean {
+    if (day.closed || this.auth.isGuest()) {
+      return false;
+    }
+    const allowed = this.auth.canEdit(userId);
+    this.error.set(allowed ? '' : 'You can only edit your own row.');
+    return allowed;
   }
 
   /* ---------- HELPERS ---------- */
@@ -271,6 +325,10 @@ export class LeavePlannerComponent {
       return { day, type, bridge, text, startsStrip, endsStrip: !joins || after !== type };
     });
   }
+}
+
+function rectOf(event: Event): DOMRect {
+  return (event.currentTarget as HTMLElement).getBoundingClientRect();
 }
 
 function key(userId: number, date: string): string {

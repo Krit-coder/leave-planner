@@ -15,6 +15,8 @@ The [backend](https://github.com/Krit-coder/leave-planner-backend) is a Spring B
 - **Daily count:** how many people are off, filtered by role, location or sub-team; busy days are highlighted
 - **Day panel:** click a date to see who is off, who is in, and the split by sub-team
 - **Year totals:** planned, unplanned and half days per person
+- **Fast entry:** drag across days, or use Add leave, and save a whole leave with one click
+- **Clash warning:** says who is already away when half of the sub-team or more would be missing
 - **Light and dark mode:** follows the computer's setting until you choose one
 - **Access:** users edit their own row, managers edit everyone's, and guests can only look
 
@@ -55,6 +57,7 @@ All people in the demo data are made up.
 |---|---|
 | `src/app/utils/availability.ts` | Counts who is off and decides when a day is busy |
 | `src/app/utils/leave-ranges.ts` | Joins single days into one leave, across weekends and holidays |
+| `src/app/utils/clashes.ts` | Finds the days when a leave leaves too few people |
 | `src/app/components/leave-planner/` | The calendar |
 | `src/styles.scss` | All colors, for light and dark mode |
 | `src/app/auth/auth.interceptor.ts` | Adds the token, and returns to login when the session ends |
@@ -63,8 +66,6 @@ All people in the demo data are made up.
 
 ## Next steps
 
-- Add several days of leave in one action
-- Warn when too many people in a sub-team are already off
 - CI with GitHub Actions, then redeploy
 
 ---

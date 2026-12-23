@@ -22,6 +22,9 @@
           (click)="panelOpen.set(!panelOpen())">
           {{ panelOpen() ? 'Hide day panel' : 'Show day panel' }}
         </button>
+        @if (editable().length) {
+          <button type="button" class="btn add" (click)="addLeave()">Add leave</button>
+        }
       </div>
     </div>
 
@@ -37,7 +40,7 @@
       </p>
     }
 
-    <div class="scroller" #scroller [class.busy]="loading()">
+    <div class="scroller" #scroller [class.busy]="loading()" [class.own-row-only]="editable().length === 1">
       <table>
         <thead>
           <tr>
@@ -72,7 +75,10 @@
                   [class.closed]="c.day.closed"
                   [class.selected]="panelOpen() && c.day.date === selectedDate()"
                   [title]="c.type ? labels[c.type] : c.day.holiday"
-                  (click)="onCellClick(row.user.id, c.day)"
+                  [class.marked]="isMarked(row.user.id, c.day)"
+                  (pointerdown)="startDrag($event, row.user.id, c.day)"
+                  (pointerenter)="dragOver($event, row.user.id, c.day)"
+                  (click)="tapCell($event, row.user.id, c.day)"
                 >
                   @if (c.type) {
                     <span class="strip t{{ c.type }}" [class.start]="c.startsStrip" [class.end]="c.endsStrip">
@@ -123,6 +129,9 @@
       <li><span class="swatch t2HF"></span>Second half off</li>
       <li><span class="swatch closed"></span>Weekend or holiday</li>
     </ul>
+    @if (editable().length) {
+      <p class="hint">Click a day in {{ editable().length > 1 ? 'any' : 'your' }} row, or drag across several, to add or change leave.</p>
+    }
   </main>
 
   @if (panelOpen()) {
@@ -140,5 +149,16 @@
     [summary]="summary"
     [filterText]="filter.text()"
     (closed)="dialogOpen.set(false)"
+  />
+}
+
+@if (editor(); as e) {
+  <app-leave-editor
+    [start]="e.start"
+    [anchor]="e.anchor"
+    [users]="filter.users()"
+    [editable]="editable()"
+    (changed)="applyChange($event)"
+    (closed)="editor.set(null)"
   />
 }

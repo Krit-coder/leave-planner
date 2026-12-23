@@ -25,6 +25,19 @@ describe('LeavePlannerComponent', () => {
     await fixture.whenStable();
   };
 
+  /** Presses the mouse on one day, moves over the others and lets go. */
+  const drag = async (name: string, ...days: number[]) => {
+    const fire = (target: EventTarget, type: string) =>
+      target.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, button: 0 }), { pointerType: 'mouse' }));
+    fire(cell(name, days[0]), 'pointerdown');
+    days.slice(1).forEach(day => fire(cell(name, day), 'pointerenter'));
+    fire(document, 'pointerup');
+    await fixture.whenStable();
+  };
+  const editor = () => page.querySelector('app-leave-editor');
+  const editorButton = (text: string) =>
+    [...editor()!.querySelectorAll('button')].find(b => b.textContent!.trim() === text)!;
+
   beforeEach(async () => {
     stubDialog();
     setScreen(true);
@@ -34,19 +47,23 @@ describe('LeavePlannerComponent', () => {
       { id: 2, name: 'Arjun', role: 'Developer', location: 'Mumbai', module: 'Sales' },
       { id: 3, name: 'Kavya', role: 'Tester', location: 'Pune', module: 'Sales' }
     ]));
-    api.getLeaves.mockReturnValue(of([
+    api.getLeaves.mockImplementation((from: string, to: string) => of([
       { userId: 2, leaveDate: '2026-12-21', type: 'U' },
       { userId: 3, leaveDate: '2026-12-24', type: 'P' },
       { userId: 3, leaveDate: '2026-12-28', type: 'P' }
-    ]));
+    ].filter(leave => from <= leave.leaveDate && leave.leaveDate <= to)));
     api.getHolidays.mockReturnValue(of([{ date: '2026-12-25', name: 'Christmas' }]));
-    api.setLeave.mockImplementation((userId, leaveDate, type) => of({ userId, leaveDate, type }));
+    // Like the backend: every day in the range except Christmas and the weekend after it
+    api.setLeave.mockImplementation((userId: number, from: string, to: string, type: string) => of(
+      ['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-28', '2026-12-29']
+        .filter(date => from <= date && date <= to)
+        .map(leaveDate => ({ userId, leaveDate, type }))));
     api.removeLeave.mockReturnValue(of(undefined));
 
     TestBed.configureTestingModule({
       providers: [
         { provide: LeaveApiService, useValue: api },
-        { provide: AuthService, useValue: { canEdit: (id: number) => id === 2, isGuest: () => false } }
+        { provide: AuthService, useValue: { canEdit: (id: number) => id === 2, isGuest: () => false, getUser: () => ({ userId: 2 }) } }
       ]
     });
     fixture = TestBed.createComponent(LeavePlannerComponent);
@@ -74,31 +91,68 @@ describe('LeavePlannerComponent', () => {
     expect(api.getLeaves).toHaveBeenLastCalledWith('2027-01-01', '2027-01-31');
   });
 
-  it('adds a leave, and removes it after the last type', async () => {
-    await click(cell('Arjun', 22));
-    expect(api.setLeave).toHaveBeenCalledWith(2, '2026-12-22', 'P');
-    expect(cell('Arjun', 22).title).toBe('Planned');
+  it('saves a whole drag with one click, also when dragged backwards', async () => {
+    await drag('Arjun', 28, 24, 22);
+    expect(editor()!.textContent).toContain('4 working days');
+    expect(cell('Arjun', 23).classList.contains('marked')).toBe(true);
 
-    await click(cell('Arjun', 21)); // was unplanned, the last type
-    expect(api.removeLeave).toHaveBeenCalledWith(2, '2026-12-21');
+    await click(editorButton('Planned'));
+    expect(api.setLeave).toHaveBeenCalledWith(2, '2026-12-22', '2026-12-28', 'P');
+    expect(cell('Arjun', 22).textContent!.trim()).toBe('4 days off');
+    expect(cell('Arjun', 28).title).toBe('Planned');
+    expect(editor()).toBeNull();
+  });
+
+  it('removes leave, and offers it only where there is some', async () => {
+    await drag('Arjun', 22);
+    expect(editorButton('Remove leave')).toBeUndefined();
+    await click(editorButton('×'));
+
+    await drag('Arjun', 21);
+    await click(editorButton('Remove leave'));
+    expect(api.removeLeave).toHaveBeenCalledWith(2, '2026-12-21', '2026-12-21');
     expect(cell('Arjun', 21).title).toBe('');
   });
 
-  it('does not save weekends, holidays or other people', async () => {
-    await click(cell('Arjun', 26)); // Saturday
-    await click(cell('Arjun', 25)); // holiday
-    expect(page.querySelector('.error-banner')).toBeNull();
-
-    await click(cell('Kavya', 22));
-    expect(page.querySelector('.error-banner')!.textContent).toContain('your own row');
-    expect(api.setLeave).not.toHaveBeenCalled();
+  it('warns when few people of the sub-team would be left', async () => {
+    await drag('Arjun', 23, 24); // Kavya, the only other one in Sales, is off on the 24th
+    expect(editor()!.querySelector('.clash')!.textContent!.replace(/\s+/g, ' '))
+      .toContain('Thu 24 Dec: Kavya away, so nobody would be in all day');
+    expect(editorButton('Planned').disabled).toBe(false); // it warns, but never blocks
   });
 
-  it('shows the reason when the server refuses', async () => {
+  it('does not open for weekends, holidays or other people', async () => {
+    await drag('Arjun', 26); // Saturday
+    await drag('Arjun', 25); // holiday
+    expect(page.querySelector('.error-banner')).toBeNull();
+
+    await drag('Kavya', 22);
+    expect(page.querySelector('.error-banner')!.textContent).toContain('your own row');
+    expect(editor()).toBeNull();
+  });
+
+  it('keeps the window open with the reason when the server refuses', async () => {
     api.setLeave.mockReturnValue(throwError(() => ({ error: { detail: 'Nope' } })));
-    await click(cell('Arjun', 22));
-    expect(page.querySelector('.error-banner')!.textContent).toContain('Nope');
+    await drag('Arjun', 22);
+    await click(editorButton('Planned'));
+    expect(editor()!.textContent).toContain('Nope');
     expect(cell('Arjun', 22).title).toBe('');
+  });
+
+  it('adds leave with the button, and shows the month it is in', async () => {
+    await click(page.querySelector('.add')!);
+    const [from, to] = editor()!.querySelectorAll<HTMLInputElement>('input[type=date]');
+    expect(from.value).toBe('2026-12-22');
+
+    for (const [input, value] of [[to, '2027-01-05'], [from, '2027-01-04']] as const) {
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    }
+    await fixture.whenStable();
+    await click(editorButton('Planned'));
+
+    expect(api.setLeave).toHaveBeenCalledWith(2, '2027-01-04', '2027-01-05', 'P');
+    expect(page.querySelector('h1')!.textContent).toBe('January 2027');
   });
 
   it('draws one leave as one strip, also across a holiday and a weekend', () => {
@@ -119,7 +173,8 @@ describe('LeavePlannerComponent', () => {
     expect(count(25)).toBe(''); // holiday
     expect(count(26)).toBe(''); // Saturday
 
-    await click(cell('Arjun', 22));
+    await drag('Arjun', 22);
+    await click(editorButton('Planned'));
     expect(count(22)).toBe('1');
 
     TestBed.inject(TeamFilterService).role.set('Tester'); // hides Arjun, who is the one off

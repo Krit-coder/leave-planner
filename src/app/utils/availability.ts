@@ -15,7 +15,7 @@ export interface DaySummary {
 }
 
 const MEDIUM_FROM = 0.3; // 30% of the people away
-const HIGH_FROM = 0.5;   // half of the people away
+export const HIGH_FROM = 0.5;   // half of the people away
 
 export function summarizeDay(users: User[], leaveOf: (user: User) => LeaveType | undefined): DaySummary {
   const summary: DaySummary = { off: [], halfDay: [], available: [], level: 'none' };

@@ -58,6 +58,17 @@ main {
   margin-left: auto;
 }
 
+.add {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+
+  &:hover {
+    background: var(--accent);
+    filter: brightness(1.1);
+  }
+}
+
 .small-filters {
   display: none;
 }
@@ -176,19 +187,21 @@ thead th {
 }
 
 /* ---------- cells ---------- */
+tbody {
+  user-select: none; /* dragging selects days, not text */
+}
+
 tbody td {
   height: 50px;
 }
 
-.editable {
-  .name::after {
-    content: 'You can edit';
-    display: block;
-    color: var(--accent-text);
-    font-size: 13px;
-    line-height: 1.2;
-  }
+tbody .marked,
+.editable td.marked:not(.closed):hover {
+  background: var(--accent-tint);
+  box-shadow: inset 0 2px var(--accent), inset 0 -2px var(--accent);
+}
 
+.editable {
   td:not(.closed) {
     cursor: pointer;
 
@@ -196,6 +209,14 @@ tbody td {
       background: var(--hover);
     }
   }
+}
+
+.own-row-only .editable .name::after {
+  content: 'You can edit';
+  display: block;
+  color: var(--accent-text);
+  font-size: 13px;
+  line-height: 1.2;
 }
 
 .nobody-shown {
@@ -207,6 +228,7 @@ tbody td {
 .strip {
   position: relative;
   display: block;
+  pointer-events: none; /* the text hangs over the next days, but the mouse must hit the day below it */
   height: 32px;
   font-size: 14px;
   font-weight: 600;
@@ -313,6 +335,19 @@ tbody td {
 
   &.t1HF { background: linear-gradient(90deg, var(--half-tint) 50%, transparent 50%); }
   &.t2HF { background: linear-gradient(90deg, transparent 50%, var(--half-tint) 50%); }
+}
+
+.hint {
+  margin: 10px 0 0;
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+/* Dragging needs a mouse */
+@media (hover: none) {
+  .hint {
+    display: none;
+  }
 }
 
 @media (max-width: 900px) {
