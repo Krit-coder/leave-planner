@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { AfterViewInit, Component, ElementRef, computed, inject, input, linkedSignal, output, signal, viewChild } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, afterRenderEffect, computed, inject, input, linkedSignal, output, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { catchError, forkJoin, map, of, switchMap } from 'rxjs';
@@ -99,6 +99,15 @@ export class LeaveEditorComponent implements AfterViewInit {
   readonly shownClashes = computed(() => this.clashes().slice(0, MAX_SHOWN_CLASHES));
 
   constructor() {
+    // The window grows when the clashes, the remove button or a message appear, so check its place again
+    afterRenderEffect(() => {
+      this.clashes();
+      this.hasLeave();
+      this.workingDays();
+      this.error();
+      this.place(this.dialog().nativeElement);
+    });
+
     const dates = computed(() => this.dateProblem() ? null : { from: this.from(), to: this.to() },
       { equal: (a, b) => a?.from === b?.from && a?.to === b?.to });
 
@@ -126,7 +135,7 @@ export class LeaveEditorComponent implements AfterViewInit {
   ngAfterViewInit() {
     const dialog = this.dialog().nativeElement;
     dialog.showModal();
-    this.placeNextTo(this.anchor(), dialog);
+    this.place(dialog);
   }
 
   save(type: LeaveType) {
@@ -165,22 +174,21 @@ export class LeaveEditorComponent implements AfterViewInit {
     });
   }
 
-  /** Below the cell, or above it when there is no room, and always inside the window. */
-  private placeNextTo(cell: DOMRect | undefined, dialog: HTMLDialogElement) {
+  /** Next to the cell: below it if possible, else above it, and always completely on the screen. */
+  private place(dialog: HTMLDialogElement) {
+    const cell = this.anchor();
     if (!cell || innerWidth < 700) {
       return;
     }
     const gap = 8;
     const { offsetWidth: width, offsetHeight: height } = dialog;
-    // Clashes load after opening and make the window taller, so keep some room for them
-    const below = cell.bottom + gap + height + 120 <= innerHeight;
+    const below = cell.bottom + gap;
+    const above = cell.top - gap - height;
+    const lowest = innerHeight - gap - height;
+
+    const top = below <= lowest || above < gap ? Math.min(below, lowest) : above;
     dialog.style.margin = '0';
     dialog.style.left = `${Math.max(gap, Math.min(cell.left, innerWidth - width - gap))}px`;
-    if (below) {
-      dialog.style.top = `${cell.bottom + gap}px`;
-    } else {
-      dialog.style.top = 'auto';
-      dialog.style.bottom = `${Math.max(gap, innerHeight - cell.top + gap)}px`;
-    }
+    dialog.style.top = `${Math.max(gap, top)}px`;
   }
 }

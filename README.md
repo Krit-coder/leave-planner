@@ -6,6 +6,8 @@ One shared calendar that answers a question every team has: **who is off, and ho
 
 Leave approval stays in the company's own HR tool. This app is the shared team view, so anyone can check availability before planning leave or a release.
 
+![Demo: see who is off, drag across days to add leave, and get a warning when few people are left](docs/demo.gif)
+
 The [backend](https://github.com/Krit-coder/leave-planner-backend) is a Spring Boot REST API.
 
 ---
