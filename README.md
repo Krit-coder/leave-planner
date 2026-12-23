@@ -1,5 +1,7 @@
 # Leave Planner: Frontend (Angular)
 
+[![CI](https://github.com/Krit-coder/leave-planner/actions/workflows/ci.yml/badge.svg)](https://github.com/Krit-coder/leave-planner/actions/workflows/ci.yml)
+
 One shared calendar that answers a question every team has: **who is off, and how many of us are available?**
 
 Leave approval stays in the company's own HR tool. This app is the shared team view, so anyone can check availability before planning leave or a release.
@@ -26,7 +28,7 @@ The [backend](https://github.com/Krit-coder/leave-planner-backend) is a Spring B
 
 - Angular 22: signals, standalone components, no zone.js
 - TypeScript 6, RxJS, SCSS
-- Vitest for unit and component tests
+- Vitest for unit and component tests, run by GitHub Actions on every push
 
 ---
 
@@ -66,7 +68,7 @@ All people in the demo data are made up.
 
 ## Next steps
 
-- CI with GitHub Actions, then redeploy
+- Redeploy
 
 ---
 
