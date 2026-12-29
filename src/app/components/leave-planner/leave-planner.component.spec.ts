@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { LeaveApiService } from '../../services/leave-api.service';
 import { AuthService } from '../../services/auth.service';
 import { TeamFilterService } from '../../services/team-filter.service';
@@ -112,6 +112,47 @@ describe('LeavePlannerComponent', () => {
     await click(editorButton('Remove leave'));
     expect(api.removeLeave).toHaveBeenCalledWith(2, '2026-12-21', '2026-12-21');
     expect(cell('Arjun', 21).title).toBe('');
+  });
+
+  it('waits for the clash check before a leave type can save', async () => {
+    const leaves = new Subject<unknown[]>();
+    api.getLeaves.mockReturnValueOnce(leaves);
+    await drag('Arjun', 24);
+    const buttons = [...editor()!.querySelectorAll<HTMLButtonElement>('.types button')];
+    expect(buttons).toHaveLength(4);
+    expect(buttons.every(b => b.disabled)).toBe(true);
+    editorButton('Planned').click();
+    expect(api.setLeave).not.toHaveBeenCalled();
+
+    leaves.next([{ userId: 3, leaveDate: '2026-12-24', type: 'P' }]);
+    leaves.complete();
+    await fixture.whenStable();
+    expect(editor()!.querySelector('.clash')!.textContent).toContain('Kavya');
+    expect(editorButton('Planned').disabled).toBe(false);
+    await click(editorButton('Planned'));
+    expect(api.setLeave).toHaveBeenCalledOnce();
+  });
+
+  it('allows saving after a failed check only for the dates that failed', async () => {
+    api.getHolidays.mockReturnValueOnce(throwError(() => new Error('offline')));
+    await drag('Arjun', 24);
+    expect(editor()!.textContent).toContain('You can still save');
+    expect(editorButton('Planned').disabled).toBe(false);
+
+    const holidays = new Subject<unknown[]>();
+    api.getHolidays.mockReturnValueOnce(holidays);
+    const to = editor()!.querySelector<HTMLInputElement>('input[name="to"]')!;
+    to.value = '2026-12-25';
+    to.dispatchEvent(new Event('input', { bubbles: true }));
+    await fixture.whenStable();
+    expect(editor()!.textContent).toContain('Checking the dates');
+    expect(editorButton('Planned').disabled).toBe(true);
+
+    holidays.next([{ date: '2026-12-24', name: 'Shutdown' }, { date: '2026-12-25', name: 'Christmas' }]);
+    holidays.complete();
+    await fixture.whenStable();
+    expect(editor()!.textContent).toContain('no working day');
+    expect(editorButton('Planned').disabled).toBe(true);
   });
 
   it('warns when few people of the sub-team would be left', async () => {

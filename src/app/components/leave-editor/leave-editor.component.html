@@ -68,7 +68,7 @@
     <div class="types" role="group" aria-label="Save as">
       @for (type of types; track type) {
         <button type="button" class="t{{ type }}" (click)="save(type)"
-          [disabled]="saving() || !!dateProblem() || workingDays()?.length === 0">
+          [disabled]="!canSave()">
           {{ labels[type] }}{{ type === '1HF' || type === '2HF' ? ' off' : '' }}
         </button>
       }
