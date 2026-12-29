@@ -3,7 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { AfterViewInit, Component, ElementRef, afterRenderEffect, computed, inject, input, linkedSignal, output, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { catchError, forkJoin, map, of, switchMap } from 'rxjs';
+import { catchError, forkJoin, map, of, switchMap, tap } from 'rxjs';
 import { LEAVE_LABELS, Leave, LeaveType } from '../../models/leave.model';
 import { User } from '../../models/user.model';
 import { LeaveApiService } from '../../services/leave-api.service';
@@ -88,6 +88,10 @@ export class LeaveEditorComponent implements AfterViewInit {
     return days;
   });
 
+  // Wait for the clash and holiday checks. A failed check still allows an informed save.
+  readonly canSave = computed(() =>
+    !this.saving() && !this.dateProblem() && (this.loadFailed() || !!this.workingDays()?.length));
+
   readonly hasLeave = computed(() =>
     !!this.workingDays() && this.range()!.leaves.some(l => l.userId === this.userId()));
 
@@ -112,6 +116,10 @@ export class LeaveEditorComponent implements AfterViewInit {
       { equal: (a, b) => a?.from === b?.from && a?.to === b?.to });
 
     toObservable(dates).pipe(
+      tap(() => {
+        this.range.set(null);
+        this.loadFailed.set(false);
+      }),
       switchMap(range => range
         ? forkJoin({
           leaves: this.api.getLeaves(range.from, range.to),
@@ -124,12 +132,7 @@ export class LeaveEditorComponent implements AfterViewInit {
           }))
         : of(null)),
       takeUntilDestroyed()
-    ).subscribe(range => {
-      this.range.set(range);
-      if (range) {
-        this.loadFailed.set(false);
-      }
-    });
+    ).subscribe(range => this.range.set(range));
   }
 
   ngAfterViewInit() {
@@ -139,6 +142,9 @@ export class LeaveEditorComponent implements AfterViewInit {
   }
 
   save(type: LeaveType) {
+    if (!this.canSave()) {
+      return;
+    }
     const selection = { userId: this.userId(), from: this.from(), to: this.to() };
     this.send(this.api.setLeave(selection.userId, selection.from, selection.to, type), selection);
   }
